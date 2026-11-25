@@ -191,7 +191,7 @@ def add_returns(rows, scalars, tables, estimates):
                      or tables["rent"].get(f"all|{row['beds']}"))
         tax_item = (tables["tax_rate_per_100"].get(row["community"])
                     or tables["tax_rate_per_100"].get(row["city"]))
-        if not row["price"] or not rent_item or not tax_item or rent_item.get("value") is None:
+        if not row["price"] or not rent_item or not tax_item or rent_item.get("value") is None or tax_item.get("value") is None:
             row["excluded"] = row["excluded"] or "no price, rent or tax rate"
             continue
         if rent_item.get("status") != "sourced":

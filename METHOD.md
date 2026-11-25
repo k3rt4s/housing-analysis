@@ -22,7 +22,7 @@ Base weights, points out of 100:
 | Errands (dining factor)                 | 22      | 20      |
 | Looks                                   | 21      | 16      |
 
-Garage points (`GARAGE_W`, 0 by default, 8 in the scenarios) and house-and-yard points (`YARD_W` for House A, `YARD_W_B` for House B, 0 by default, 10 in the scenarios) are added on top. The four base weights shrink to the remainder: each is multiplied by `k = (100 - garage - yard) / 100`. With the defaults k is 0.82. A listing's total is `k x (sum of weight x factor score) + garage points x garage score + yard points x yard score`.
+Garage points (`GARAGE_W`, 0 by default, 8 in the scenarios) and house-and-yard points (`YARD_W` for House A, `YARD_W_B` for House B, 0 by default, 10 in the scenarios) are added on top. The four base weights shrink to the remainder: each is multiplied by `k = (100 - garage - yard) / 100`. With the defaults k is 1.0; with the scenario settings (garage 8, yard 10) it is 0.82. A listing's total is `k x (sum of weight x factor score) + garage points x garage score + yard points x yard score`.
 
 Why these weights: money counts most for a rental because the return is the point of buying it; for a house to live in, the commute, errands and looks carry more of the day-to-day value. The highway weight was set highest of the non-money factors because drive time to an interstate exit has the largest measured effect on price in the research read (see [PREFERENCE_RESEARCH.md](PREFERENCE_RESEARCH.md)); looks was held down because published design premiums are confounded with build year and quality. These are judgment anchored to that research, not fitted values. Change them in `WEIGHTS` in `rerank_preferences.py`.
 

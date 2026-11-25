@@ -98,7 +98,7 @@ def parcel_type(addr, cache):
     if not m:
         cache[a] = "unknown"
         return "unknown"
-    like = f"{m.group(1)} {m.group(2)}".replace("'", "''")
+    like = f"{m.group(1)} {m.group(2)}".replace("'", "''").replace("%", "").replace("_", "")
     # PROP_STREE is the street-address field of the Franklin layer; change it with PARCEL_URL for another county.
     q = {"where": f"PROP_STREE LIKE '{like}%'", "outFields": "PROP_STREE,LU1", "returnGeometry": "false", "f": "json"}
     try:
