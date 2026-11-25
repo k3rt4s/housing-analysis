@@ -2,6 +2,90 @@ Ranks home listings from an MLS export two ways, as the best deal to buy and liv
 
 # housing-analysis
 
+## Start here: a plain-English guide
+
+This part is for anyone, no programming background needed. The technical reference further down is for whoever sets it up or changes it.
+
+### What it is for
+
+You are looking at a list of homes for sale and trying to decide which ones are worth seeing or offering on. This tool takes the full list your agent or the MLS gives you and ranks every home, so you are comparing all of them on the same terms instead of one at a time.
+
+It ranks the list two ways, because the same home can be a good buy for one purpose and a poor one for another:
+
+- House A, a home to live in: which listings are the best deal. It looks at the price, plus ten years of HOA dues and upkeep, per square foot, and, if you want, how the asking price compares with what similar homes in the same neighborhood actually sold for over the last year.
+- House B, a home to rent out: which listings have the best location and return. It estimates the rent, takes off tax, insurance, HOA, vacancy, repairs and management, and compares what is left with the price (the cap rate).
+
+Both rankings also score what people pay for in a location:
+
+- how long it takes to reach the interstate at rush hour (8 AM and 5 PM on a weekday), with a small penalty for homes right next to the highway because of the noise;
+- how close everyday errands are: restaurants, a grocery store, a shopping center;
+- how new the home is (a stand-in for how it looks until you rate condition yourself);
+- optional points for a garage, and for a detached house with a yard.
+
+Every score is out of 100. The weights behind them come from published research on what buyers and renters pay for, listed in [PREFERENCE_RESEARCH.md](PREFERENCE_RESEARCH.md), and every formula is spelled out in [METHOD.md](METHOD.md).
+
+### What you get
+
+- A ranked list for House A and one for House B, every listing with its score and the pieces behind it (drive times, restaurants nearby, cap rate, 10-year cost).
+- If there is one home you care most about, a "scenario report": where that home ranks with sold comps counted and not counted, with HOA dues counted and not, at the listed price and at a price without any furniture or extras that come with it, and with one factor switched off at a time. It ends with the sold comps and the math behind the score, so you can check it by hand.
+
+The scores are a way to sort and compare, not an appraisal. Rent, upkeep, tax and insurance are estimates you supply, and the tool labels which numbers are estimates.
+
+### What you need
+
+1. A computer running Windows, macOS or Linux.
+2. Python, a free program that runs the tool. Version 3.9 or newer. Nothing else needs installing.
+3. Your list of homes as a spreadsheet saved in CSV format (most MLS systems, including Realtracs, export one). The column names it expects are in "What you supply" below; you can rename columns in Excel to match.
+4. A Google Maps key, for the rush-hour drive times. It is free to create; Google bills only beyond a monthly free allowance, so check Google's current pricing first. The tool asks for each drive time once and remembers it, so a list of 100 homes is about 200 requests the first time (Google bills each home-to-destination pair inside a request, about 1,200 for 100 homes) and none after that.
+5. Your own numbers for the rental math: loan rate, insurance, expected rent in the neighborhoods you are looking at. The example file has placeholders to replace.
+
+### Step by step
+
+The commands below are typed into a terminal window, a text window where you type a command and press Enter. On Windows, the command to run Python is `py`; on a Mac it is `python3`. The examples use `py`.
+
+1. Install Python from [python.org/downloads](https://www.python.org/downloads/). On Windows, tick "Add python.exe to PATH" on the first screen of the installer.
+2. Download this tool: on this page click the green Code button, then Download ZIP. Unzip it somewhere easy, such as your Documents folder.
+3. Open a terminal in that folder. On Windows, open the unzipped `housing-analysis` folder in File Explorer, right-click an empty spot and choose Open in Terminal. On a Mac, right-click the folder in Finder and choose New Terminal at Folder.
+4. Try it on the sample data first. Make a folder called `data` inside `housing-analysis`, copy `examples/listings.example.csv` into it and rename the copy `listings.csv`, and copy `examples/research_inputs.example.json` into it and rename that copy `research_inputs.json`. Then run:
+
+   ```text
+   py src/score_listings.py --phase baseline
+   py src/score_listings.py --phase full
+   ```
+
+   You should see the ten fictional sample homes listed by deal score and then by cap rate. If you see that, everything is installed correctly.
+
+5. Swap in your own list. Replace `data/listings.csv` with your own export (same name), and edit `data/research_inputs.json` in Notepad or TextEdit with your own loan rates, insurance quotes and rents. Each value has a note saying what it is.
+6. Add your Google Maps key. Make a copy of `.env.example` named `.env` and paste your key after `GOOGLE_MAPS_API_KEY=`. Keep this file private; it is never uploaded or printed.
+7. Run the full ranking, one line at a time, waiting for each to finish:
+
+   ```text
+   py src/score_listings.py --phase baseline
+   py src/score_listings.py --phase full
+   py src/geocode_listings.py
+   py src/fetch_pois.py
+   py src/rerank_preferences.py
+   ```
+
+   The rankings are written to `data/preference_rank_A.csv` and `data/preference_rank_B.csv`. Open them in Excel; the top row is the best match.
+
+8. Optional, for sold comps and one home you care about: follow "Run order" and "Scenario matrix" below. The sold-comps step is slow on purpose (it pauses 15 seconds between requests to be polite to the public records site), so leave it running. The report lands in `data/scenario_report.md`, which any text editor opens.
+
+The location sources that come set up (parcel maps, the public property-transfer feed, the I-65 reference and the downtown Franklin and CoolSprings Galleria landmarks) are for Williamson County, Tennessee. For another area, someone comfortable editing settings changes them in `src/config.py`; the technical reference below lists each one.
+
+### If you use an AI assistant
+
+If you have an AI coding assistant such as Claude Code, open this folder in it and ask it to follow `skills/house-search/SKILL.md`. That file walks the assistant through the setup, the run order and how to explain the results, and tells it to ask you for your own numbers rather than guess them.
+
+### When something goes wrong
+
+- A message starting with `STOP:` names what is missing, for example the Google key or a value in `research_inputs.json`. Fix that one thing and run the same command again.
+- `py` is not recognized: Python was installed without "Add python.exe to PATH". Run the installer again and tick it, or use `python` instead of `py`.
+- A column error: your export names a column differently. Rename the column header in Excel to the name in the table under "What you supply".
+- Drive times look wrong: delete `data/routes_cache.json` and run `rerank_preferences.py` again to ask for them fresh.
+
+## Technical reference
+
 ## What it does
 
 You point it at your own listings export and it ranks every listing for two different houses you might be buying:
