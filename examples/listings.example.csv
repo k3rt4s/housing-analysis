@@ -1,0 +1,11 @@
+MlsNumber,ListingStatus,Address,City,ZipCode,Subdivision,ListPrice,AssociationFee,YearBuilt,TotalBedrooms,TotalFullBaths,TotalHalfBaths,GarageSpaces,ListDate,RentalPolicies,SqFtTotal
+0000001,Active,10 Sample Way,Exampleville,00000,Example Park Sec 1,420000,0,1998,3,2,1,2,10/01/2026,,1850
+0000002,Active,12 Sample Way,Exampleville,00000,Example Park Sec 1,445000,0,2004,3,2,1,2,11/05/2026,,1900
+0000003,Active,14 Sample Way,Exampleville,00000,Example Park Sec 2,399000,0,1989,3,2,0,1,09/10/2026,,1700
+0000004,Active,16 Sample Way,Exampleville,00000,Example Park Sec 2,465000,0,2012,4,3,0,2,11/12/2026,,2200
+0000005,Active,20 Placeholder Ln #101,Exampleville,00000,Sample Commons Ph 1,240000,310,2005,2,2,0,0,10/20/2026,Long-Term Allowed,1050
+0000006,Active,20 Placeholder Ln #102,Exampleville,00000,Sample Commons Ph 1,255000,310,2005,2,2,0,0,11/01/2026,Long-Term Allowed,1100
+0000007,Active,20 Placeholder Ln #201,Exampleville,00000,Sample Commons Ph 1,235000,310,2005,2,2,0,0,08/15/2026,,1020
+0000008,Active,30 Placeholder Ln,Exampleville,00000,Demo Townhomes,330000,150,2015,3,2,1,1,11/10/2026,,1500
+0000009,Active,32 Placeholder Ln,Exampleville,00000,Demo Townhomes,342000,150,2015,3,2,1,1,10/28/2026,,1560
+0000010,Active,34 Placeholder Ln,Exampleville,00000,Demo Townhomes,325000,150,2015,3,2,1,1,09/25/2026,,1480

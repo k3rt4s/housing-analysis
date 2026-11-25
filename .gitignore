@@ -1,0 +1,11 @@
+data/
+.env
+__pycache__/
+*.pyc
+*.bak
+*.csv
+!examples/*.csv
+comp_sales.csv
+scenario_report.md
+scenario_matrix.md
+scenario_logs/

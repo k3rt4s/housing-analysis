@@ -1,0 +1,23 @@
+{
+  "_comment": "Fictional subject listing. Copy to data/subject.json and replace every value.",
+  "mls": "0000000",
+  "address": "123 Example St",
+  "city": "Exampleville",
+  "state": "TN",
+  "zip": "00000",
+  "community": "Example Park",
+  "price": 400000,
+  "price_no_extras": 380000,
+  "hoa": 0,
+  "year": 1990,
+  "looks_year": 2005,
+  "beds": 3,
+  "baths": 2,
+  "garage": 2,
+  "sqft": 1700,
+  "rent": 2400,
+  "tax": 2800,
+  "insurance": 1500,
+  "list_date": "2026-11-01",
+  "noise_override": 0.15
+}

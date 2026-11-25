@@ -1,0 +1,133 @@
+# Method
+
+Every factor, its formula, its weight and the reason for it. All switches are environment variables read by `src/rerank_preferences.py`; the scenario runner sets its own base (money `tenyr`, errands on, garage 8, yard 10), shown where each factor is described.
+
+## Ranking in general
+
+Each factor is a percentile rank across all candidate listings, 0 to 1: `pct_rank(v) = (count below v + (count equal to v - 1) / 2) / (n - 1)`. Ties share the average rank. A factor where lower is better (cost, drive minutes, comp ratio) is scored `1 - percentile`.
+
+Two ranked lists come out, one per house:
+
+- House A: buy to live in. The best deal.
+- House B: buy to rent out. Location and return.
+
+## Weights
+
+Base weights, points out of 100:
+
+| Factor                                  | House A | House B |
+| --------------------------------------- | ------- | ------- |
+| Money                                   | 30      | 40      |
+| Highway (rush-hour minutes, less noise) | 27      | 24      |
+| Errands (dining factor)                 | 22      | 20      |
+| Looks                                   | 21      | 16      |
+
+Garage points (`GARAGE_W`, 0 by default, 8 in the scenarios) and house-and-yard points (`YARD_W` for House A, `YARD_W_B` for House B, 0 by default, 10 in the scenarios) are added on top. The four base weights shrink to the remainder: each is multiplied by `k = (100 - garage - yard) / 100`. With the defaults k is 0.82. A listing's total is `k x (sum of weight x factor score) + garage points x garage score + yard points x yard score`.
+
+Why these weights: money counts most for a rental because the return is the point of buying it; for a house to live in, the commute, errands and looks carry more of the day-to-day value. The highway weight was set highest of the non-money factors because drive time to an interstate exit has the largest measured effect on price in the research read (see [PREFERENCE_RESEARCH.md](PREFERENCE_RESEARCH.md)); looks was held down because published design premiums are confounded with build year and quality. These are judgment anchored to that research, not fitted values. Change them in `WEIGHTS` in `rerank_preferences.py`.
+
+## Money
+
+### House A: 10-year cost per square foot (`A_MONEY=tenyr`, the scenario base)
+
+`(price + 120 x (HOA + upkeep)) / sqft`, lower is better. 120 is 10 years of months (`TENYR_YEARS`). Upkeep is `UPKEEP_DETACHED`, 200 a month, charged to detached houses only. Reason: a single-family HOA does not maintain the house, while a condo or townhome HOA does, so a detached house with a small HOA would otherwise look cheaper than it is. The 200 is an estimate (lawn, roof reserve, exterior); replace it with a local number.
+
+### House A: deal score (`A_MONEY=deal`, the script default)
+
+`min(days on market, 365) / 30 + (-price per sq ft versus peers, in percent) / 2 + 2 if a price cut is known`. Peers are the same-bedroom listings in the same community (at least 2 of them). Days on market is not scored in the `tenyr` mode because a house priced to sell fast can be a good deal on day 3, and an overpriced house that gets reduced only comes back to fair, so time on market does not measure value. It stays as a column showing negotiating room.
+
+### House B: cap rate
+
+`NOI = gross rent x (1 - vacancy) - (tax + insurance + 12 x HOA + gross rent x (maintenance % + management %))`, and cap rate is `NOI / price`. Higher is better.
+
+- Rent: the table value for the community, zip or bedroom count (tried in that order) scaled by size, `rent = table value x (sqft / ref_sqft) ^ rent_size_elasticity`.
+- Tax: `price x appraisal-to-price ratio x assessment ratio x tax rate per 100 / 100`.
+- Insurance: the condo figure for a unit with no garage and two bedrooms or fewer, the townhome-or-house figure otherwise.
+- Vacancy, maintenance and management are percentages in `research_inputs.json`.
+- A community whose HOA forbids long-term leasing is excluded from the rental score (`hoa_rental` table).
+
+`score_listings.py --phase full` also computes two loans over 30 years: an FHA-style loan (down payment percent, upfront MIP financed into the loan, annual MIP on the base amount) and a conventional loan. For each: the monthly payment with tax, insurance and HOA, monthly cash flow, cash in (down payment plus closing costs), cash-on-cash return, and the FHA break-even rent. These columns are informational; the ranking uses the cap rate.
+
+## Highway
+
+Drive time is to the nearest highway ramp from the OSM ramp nodes (`HIGHWAY_REF`), the average of the AM and PM minutes for the next Tuesday at 8:00 and 17:00 local, from the Google Routes API with traffic. Score `= max(0, (1 - percentile of average minutes) - noise x scale)`.
+
+Noise penalty: 0.5 within 0.25 miles of the highway line, tapering linearly to 0 at 0.5 miles. Reason: noise and air quality hurt value close to the road even when the access is excellent.
+
+- House A keeps the noise penalty. House B can have it turned off (`HOUSE_NOISE_B=0`, the scenario default) when you do not want to discount a rental for road noise.
+- `NOISE_OVERRIDE` takes `"A:<mls>=0.15"` (semicolon separated for several) to replace the computed penalty for one listing with an on-site judgment.
+
+## Errands (the dining factor)
+
+With `ERRANDS=1` (scenario base): `0.4 x restaurant density + 0.3 x grocery closeness + 0.3 x shopping-center closeness`. Without it: `0.5 x dining + 0.2 x grocery + 0.3 x nearest-anchor drive time`.
+
+- Restaurant density: counts OSM restaurants around the listing, each weighted 1 within 0.5 mi, tapering `(2 - d) / 1.5` out to 2 miles, with the count capped at 80, then percentile-ranked.
+- Grocery and shopping-center closeness: distance to the nearest one, `1 - percentile`. Shopping centers are OSM shops filtered by `NOT_SHOPPING` and `SHOPPING_NAME_REGEX` in `config.py`.
+- Anchor drive time: minutes to the configured anchor places (`ANCHORS_JSON`), `1 - percentile`.
+
+Reason: errands matter in general, close to groceries, shopping and dining, not to one named district.
+
+## Looks
+
+`(build year - 1975) / 50`, clipped to 0 to 1. Reason: build year is the one appearance proxy every listing has. A different year can be given in the subject file (`looks_year`) for a remodel.
+
+With `COND=1`, looks is half the build-year score and half a condition score (`COND_BLEND`, default 0.5) from `condition.csv`:
+
+| Condition  | Score | Meaning                                                 |
+| ---------- | ----- | ------------------------------------------------------- |
+| remodeled  | 1.0   | kitchen and baths redone in the last 10 years           |
+| updated    | 0.7   | some of floors, counters, paint, fixtures or appliances |
+| original   | 0.4   | maintained but dated                                    |
+| needs_work | 0.1   | visible repairs                                         |
+
+Rate from public remarks or listing photos only. A `build_year` in that file replaces the listing's year. Keep `COND` off until every listing near the top is rated, because rating only some of them skews the ranking.
+
+## Garage and yard points
+
+- Garage score: 0 spaces 0, 1 space 0.5, 2 or more 1.0. Matters where most listings have no garage or one.
+- Yard score: `0.6` for a detached house plus `0.4 x min(lot acres, 0.5) / 0.5`; condos and townhomes 0. Applies to both houses. Detached status and acres come from `house_type.csv`.
+
+## HOA switch (`HOA_IN`)
+
+`HOA_IN=0` removes monthly carrying costs from money so you can see the ranking with and without them. House A: the 10-year cost becomes price per sq ft (HOA and the matching detached upkeep both drop, so a house is not charged upkeep that a condo is excused from). House B: the HOA is added back to NOI.
+
+## Sold comps (`COMPS=1`)
+
+Check each asking price against a year of sold prices. `comp_ratio = price / comp_est_value`, lower is better. Money becomes `(1 - COMP_BLEND) x money score + COMP_BLEND x (1 - percentile of the ratio)`, with `COMP_BLEND` 0.5. A listing without a comp value keeps its money score alone. Comps are on or off for both houses together.
+
+How `build_comp_values.py` builds a comp value, since public data has no sold square footage:
+
+1. Community key: the subdivision name lowercased, cut at the first digit, with trailing section, phase and condo or townhome words dropped. An optional `comp_aliases.json` maps listing communities whose sold records use another name.
+2. Type: a sale in a zip the parcel layer covers is looked up by street address. Detached land-use codes are detached, attached codes attached, no parcel match a condo (condo buildings share a parcel). Outside the layer, or with the parcel URL empty, the type is unknown and matches any listing type.
+3. Price filter: only sales of `MIN_PRICE` (150,000) or more, which drops most non-arm's-length transfers, and only sales from half to double the asking price (`BAND` 2.0), so a cheap condo is not compared with a much dearer house in the same subdivision.
+4. Basis, first one with enough sales: same street as an active listing of the same community and type (5 or more, `MIN_STREET_N`); same community (3 or more, `MIN_N`); same community with condo and townhome treated as one type.
+5. `comp_est_value = median sold price x (listing sqft / typical active sqft) ^ 0.7`. The typical size is the median sqft of active listings of the same type under the same community name. With one active listing the size factor is 1. 0.7 is the assumed price elasticity to size (`SIZE_ELASTICITY`).
+
+Every sale used is written to `comp_sales.csv` and shown in the scenario report, so each comp value can be checked by hand.
+
+Limits:
+
+- Sold homes have no size, bedroom count or year in the public data, so a small house in a neighborhood of large houses looks cheap, and the typical-size proxy is only as good as the active listings.
+- Attached units are mixed when there are too few of one type, and the pool can hold smaller units than the listing, which makes it look expensive.
+- Property type depends on the parcel layer's land-use codes and covers only its own area.
+- Completeness of the sold-price feed is unverified, and non-arm's-length sales are only filtered by minimum price.
+- A closed-sales export from an MLS, with size, year and lot, would replace this and is better wherever it can be had.
+
+## Settings reference
+
+All are environment variables, set per run.
+
+| Variable                             | Default      | Meaning                                                    |
+| ------------------------------------ | ------------ | ---------------------------------------------------------- |
+| `A_MONEY`                            | `deal`       | House A money: `tenyr` or `deal`                           |
+| `HOA_IN`                             | `1`          | `0` removes HOA and detached upkeep from money             |
+| `UPKEEP_DETACHED`, `TENYR_YEARS`     | 200, 10      | monthly upkeep for detached houses; years in the cost      |
+| `ERRANDS`                            | off          | `1` uses restaurants, groceries and shopping centers       |
+| `GARAGE_W`, `YARD_W`, `YARD_W_B`     | 0, 0, 0      | extra points for garage and yard                           |
+| `HOUSE_NOISE_A`, `HOUSE_NOISE_B`     | 1, 1          | noise scale per house; `0` turns it off             |
+| `NOISE_OVERRIDE`                     | none         | `A:<mls>=0.15` replaces the computed penalty for a listing |
+| `COMPS`, `COMP_BLEND`, `COMP_HOUSES` | off, 0.5, AB | comps blend and which houses it applies to                 |
+| `COND`, `COND_BLEND`                 | off, 0.5     | condition blend into looks                                 |
+| `SCORED`, `RANK_SUFFIX`              | scored file  | input file and output suffix                               |
+
+The comments at the top of `src/rerank_preferences.py` are the authority if this table and the code ever differ.

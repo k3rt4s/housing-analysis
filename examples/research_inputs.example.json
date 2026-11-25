@@ -1,0 +1,35 @@
+{
+  "_comment": "Fictional example values. Replace every figure with your own sourced numbers. status is 'sourced' or 'estimate'; estimates are used and named in the estimate_inputs column.",
+  "scalars": {
+    "rate_30yr_fha_pct": {"value": 6.5, "status": "estimate", "source": "your lender quote"},
+    "rate_30yr_conventional_pct": {"value": 7.0, "status": "estimate", "source": "your lender quote"},
+    "fha_down_pct": {"value": 3.5, "status": "sourced", "source": "FHA program minimum"},
+    "fha_upfront_mip_pct": {"value": 1.75, "status": "sourced", "source": "FHA program rule"},
+    "fha_annual_mip_pct": {"value": 0.55, "status": "estimate", "source": "FHA program rule, varies by loan"},
+    "conventional_down_pct": {"value": 20, "status": "estimate", "source": "your choice"},
+    "closing_cost_pct": {"value": 3, "status": "estimate", "source": "local norm"},
+    "assessment_ratio_pct": {"value": 25, "status": "estimate", "source": "county assessor: share of appraised value that is taxed"},
+    "appraisal_to_price_ratio": {"value": 1.0, "status": "estimate", "source": "assessor appraisal divided by sale price"},
+    "insurance_annual_condo": {"value": 900, "status": "estimate", "source": "insurer quote"},
+    "insurance_annual_townhome": {"value": 1500, "status": "estimate", "source": "insurer quote"},
+    "vacancy_pct": {"value": 8, "status": "estimate", "source": "local norm"},
+    "maintenance_pct_of_rent": {"value": 5, "status": "estimate", "source": "rule of thumb"},
+    "management_pct_of_rent": {"value": 10, "status": "estimate", "source": "local norm"},
+    "rent_size_elasticity": {"value": 0.6, "status": "estimate", "source": "rent rises about 0.6 percent per 1 percent more sq ft"}
+  },
+  "rent": {
+    "_comment": "Key is 'community|beds', 'zip|beds' or 'all|beds', tried in that order. ref_sqft is the size the rent figure is for.",
+    "Example Park|3": {"value": 2400, "ref_sqft": 1800, "status": "estimate"},
+    "all|2": {"value": 1700, "ref_sqft": 1050, "status": "estimate"},
+    "all|3": {"value": 2200, "ref_sqft": 1600, "status": "estimate"},
+    "all|4": {"value": 2800, "ref_sqft": 2200, "status": "estimate"}
+  },
+  "tax_rate_per_100": {
+    "_comment": "Tax rate per 100 dollars of assessed value, keyed by community name or by city.",
+    "Exampleville": {"value": 2.0, "status": "estimate"}
+  },
+  "hoa_rental": {
+    "_comment": "Optional: whether the HOA allows long-term leasing, keyed by community. 'forbidden' excludes the listing from the rental score.",
+    "Sample Commons": {"value": "allowed", "status": "estimate"}
+  }
+}

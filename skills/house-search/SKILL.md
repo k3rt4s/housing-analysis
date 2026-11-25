@@ -1,0 +1,39 @@
+---
+name: house-search
+description: Runs and extends the housing-analysis ranking on a user's own listings export, from setup through scenario report.
+---
+# House search workflow
+
+Use this when the user wants listings ranked for buying to live in (House A) or buying to rent (House B), or wants to see how one listing fares under different assumptions. The repo's `README.md` and `METHOD.md` are the reference; this file is the order of work.
+
+## Before starting
+
+1. Confirm the user has a listings export CSV with the columns the README lists, and put it at `data/listings.csv` (or set `DATA_DIR` and `LISTINGS_FILE`). Another MLS's headers are renamed in the export, or the keys in `score_listings.py` and `geocode_listings.py` are edited.
+2. Confirm `GOOGLE_MAPS_API_KEY` is set in the environment or `.env`. Never print it, write it to a file, or put it in a commit. Drive times are the only paid part; say so before the first run.
+3. Confirm `data/research_inputs.json` exists. Start from `examples/research_inputs.example.json`, whose every value is a placeholder, and ask the user for their own rates, rents, tax and insurance figures. Do not invent values; a missing value stops the run and names it.
+4. Check the region defaults in `src/config.py` (bounding box, highway reference, anchor places, parcel layer, sold-price feed). They are a worked example for one county; ask the user which area they are searching and swap them.
+
+## Run order
+
+Follow the README's run order. Redirect long output to a file and read the file. Stop at the first failure and read its message; do not retry blind.
+
+1. `score_listings.py --phase baseline`, then `--phase full`.
+2. `geocode_listings.py`, `fetch_pois.py`.
+3. Optional: `parcel_lookup.py`, `fetch_sold_comps.py` (slow), `build_comp_values.py`.
+4. `rerank_preferences.py` with the user's switches.
+5. For one subject listing: `data/subject.json` (from `examples/subject.example.json`), then `add_listing.py`, then `run_scenarios.py`. `SKIP_RUNS=1` rebuilds the report from existing outputs.
+
+## Reading the results
+
+- Show the user the top of each house's ranking and where the subject lands.
+- State what drives a result by pointing to its factor: money, highway, errands, looks, garage, yard, and comps when on. `scenario_report.md` has the subject's score worked factor by factor.
+- Say plainly what is an estimate: rent, upkeep, insurance and tax inputs, and anything marked estimate in `research_inputs.json`.
+- Say what public sold-comp data cannot show: there is no sold square footage, so a comp value is a proxy. A closed-sales export would be better.
+- Check `house_type.csv` by hand before trusting yard points; a wrong parcel match changes them.
+
+## Changing the model
+
+- Weights and formulas live in `src/rerank_preferences.py`; the reasons are in `METHOD.md`. A change to either is a decision for the user, so propose it, and update `METHOD.md` in the same change.
+- Run `python -I -X utf8 -m py_compile` on every edited script. Scripts run under `-I`, so each inserts its own folder into `sys.path` before `import config`; keep that line.
+- Keep all generated data under `DATA_DIR`. Never commit `data/`, `.env`, listing exports, comp sales or scenario reports; they hold real addresses and prices.
+- Never put real addresses, listing numbers, prices, names or keys in the repo, the examples, or this skill.
