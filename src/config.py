@@ -94,3 +94,20 @@ DETACHED_CODES = set(os.environ.get("DETACHED_CODES", "SF,EST,RT").split(","))
 ATTACHED_CODES = set(os.environ.get("ATTACHED_CODES", "DUP,TH").split(","))
 # Williamson Source weekly property-transfer posts (WordPress REST API); the sold-price source.
 TRANSFER_API = os.environ.get("TRANSFER_API", "https://williamsonsource.com/wp-json/wp/v2/posts")
+
+# ---- Schools (fetch_schools.py). Nothing is shipped: zones and ratings are fetched for the configured area. ----
+# School attendance-zone layers, JSON {"elementary": url, "middle": url, "high": url} of ArcGIS REST query endpoints.
+# The example is the City of Franklin, TN planning service, which carries the Williamson County Schools zones.
+_PLANNING = "https://publicmaps.franklintn.gov/arcgis/rest/services/Maps/Planning/MapServer"
+SCHOOL_ZONES = json.loads(os.environ.get("SCHOOL_ZONES", "") or json.dumps(
+    {"elementary": f"{_PLANNING}/21/query", "middle": f"{_PLANNING}/23/query", "high": f"{_PLANNING}/22/query"}))
+SCHOOL_ZONE_FIELD = os.environ.get("SCHOOL_ZONE_FIELD", "Name")  # the zone layer field holding the school name
+# Direct link to the state school ratings file (.xlsx or .csv). Empty: save the file yourself as
+# data/raw/school_ratings.xlsx or .csv (or set SCHOOL_RATINGS_FILE). Tennessee publishes school letter grades.
+SCHOOL_RATINGS_URL = os.environ.get("SCHOOL_RATINGS_URL", "")
+# Districts to keep from a statewide file, semicolon separated text matched inside the district name.
+SCHOOL_DISTRICTS = os.environ.get("SCHOOL_DISTRICTS", "Williamson County;Franklin").split(";")
+# Zones that name a whole district instead of a school, JSON {"zone-name text": "district-name text"}; such a zone
+# scores the mean of that district's schools at the level. Franklin Special School District is one zone per level.
+SCHOOL_DISTRICT_ZONES = json.loads(os.environ.get("SCHOOL_DISTRICT_ZONES", "") or json.dumps(
+    {"Franklin Special District": "Franklin"}))

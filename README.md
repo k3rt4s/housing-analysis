@@ -20,14 +20,17 @@ Both rankings also score what people pay for in a location:
 - how long it takes to reach the interstate at rush hour (8 AM and 5 PM on a weekday), with a small penalty for homes right next to the highway because of the noise;
 - how close everyday errands are: restaurants, a grocery store, a shopping center;
 - how new the home is (a stand-in for how it looks until you rate condition yourself);
-- optional points for a garage, and for a detached house with a yard.
+- optional points for a garage, and for a detached house with a yard;
+- optional points for the public schools the home is zoned for (elementary, middle and high), rated from the state's school ratings.
+
+Schools are scored both ways on purpose. If children will attend the schools the home is zoned for, the school points matter; if they will not (they go to private school, or attend in another district), they should not move the ranking. The scenario report ranks every case with schools counted and with schools left out, so you can read whichever applies to you.
 
 Every score is out of 100. The weights behind them come from published research on what buyers and renters pay for, listed in [PREFERENCE_RESEARCH.md](PREFERENCE_RESEARCH.md), and every formula is spelled out in [METHOD.md](METHOD.md).
 
 ### What you get
 
 - A ranked list for House A and one for House B, every listing with its score and the pieces behind it (drive times, restaurants nearby, cap rate, 10-year cost).
-- If there is one home you care most about, a "scenario report": where that home ranks with sold comps counted and not counted, with HOA dues counted and not, at the listed price and at a price without any furniture or extras that come with it, and with one factor switched off at a time. It ends with the sold comps and the math behind the score, so you can check it by hand.
+- If there is one home you care most about, a "scenario report": where that home ranks with sold comps counted and not counted, with HOA dues counted and not, at the listed price and at a price without any furniture or extras that come with it, with the zoned schools counted and not, and with one factor switched off at a time. It ends with the sold comps and the math behind the score, so you can check it by hand.
 
 The scores are a way to sort and compare, not an appraisal. Rent, upkeep, tax and insurance are estimates you supply, and the tool labels which numbers are estimates.
 
@@ -69,9 +72,10 @@ The commands below are typed into a terminal window, a text window where you typ
 
    The rankings are written to `data/preference_rank_A.csv` and `data/preference_rank_B.csv`. Open them in Excel; the top row is the best match.
 
-8. Optional, for sold comps and one home you care about: follow "Run order" and "Scenario matrix" below. The sold-comps step is slow on purpose (it pauses 15 seconds between requests to be polite to the public records site), so leave it running. The report lands in `data/scenario_report.md`, which any text editor opens.
+8. Optional, for schools: download your state's school ratings file (in Tennessee, the Department of Education's school letter grades, the school-level spreadsheet), save it as `data/raw/school_ratings.xlsx` (or `.csv`), then run `py src/fetch_schools.py`. It looks up which elementary, middle and high school each home is zoned for and scores them. Nothing about schools comes with the tool; it is fetched for your area when you run this step and stays in your `data` folder.
+9. Optional, for sold comps and one home you care about: follow "Run order" and "Scenario matrix" below. The sold-comps step is slow on purpose (it pauses 15 seconds between requests to be polite to the public records site), so leave it running. The report lands in `data/scenario_report.md`, which any text editor opens. If you ran the schools step, the report shows every case with schools counted and without.
 
-The location sources that come set up (parcel maps, the public property-transfer feed, the I-65 reference and the downtown Franklin and CoolSprings Galleria landmarks) are for Williamson County, Tennessee. For another area, someone comfortable editing settings changes them in `src/config.py`; the technical reference below lists each one.
+The location sources that come set up (parcel maps, the public property-transfer feed, the school zone maps, the I-65 reference and the downtown Franklin and CoolSprings Galleria landmarks) are for Williamson County, Tennessee. For another area, someone comfortable editing settings changes them in `src/config.py`; the technical reference below lists each one.
 
 ### If you use an AI assistant
 
@@ -93,11 +97,11 @@ You point it at your own listings export and it ranks every listing for two diff
 - House A, buy to live: the best deal. Money is the 10-year cost per square foot (price plus ten years of HOA and upkeep), or a days-on-market deal score, optionally blended with a 12-month sold-comp check.
 - House B, buy to rent: location and return. Money is the cap rate from estimated rent, tax, insurance, HOA, vacancy, maintenance and management.
 
-Both houses then add rush-hour drive time to the nearest interstate ramp (less a noise penalty near the road), an errands score (restaurants, groceries, shopping centers), and a looks score from build year, with optional garage and detached-house-and-yard points. The weights differ per house. Every factor, formula and the reason for each is in [METHOD.md](METHOD.md).
+Both houses then add rush-hour drive time to the nearest interstate ramp (less a noise penalty near the road), an errands score (restaurants, groceries, shopping centers), and a looks score from build year, with optional garage, detached-house-and-yard and zoned-school points. The weights differ per house. Every factor, formula and the reason for each is in [METHOD.md](METHOD.md).
 
-A scenario runner re-ranks everything with comps on and off, HOA in and out, and one factor switched off at a time, for one subject listing you care about, and writes a report of where that listing lands, with its comps and score worked out.
+A scenario runner re-ranks everything with comps on and off, HOA in and out, schools in and out (when school ratings are present), and one factor switched off at a time, for one subject listing you care about, and writes a report of where that listing lands, with its comps and score worked out.
 
-The region-specific sources (the City of Franklin parcel layer URL, the Williamson Source property-transfer API, the Franklin anchor places, the I-65 highway reference, the Franklin map box and the TN state code) are the Williamson County, TN example. They are module constants and environment variables in `src/config.py` (with the sold-price source also in `src/fetch_sold_comps.py`). To use another area, swap the bounding box (`BBOX`, `SANITY_BOX`), the highway (`HIGHWAY_REF`), the anchor places (`ANCHORS_JSON`), the parcel layer (`PARCEL_URL`, `PARCEL_ZIPS`, `DETACHED_CODES`, `ATTACHED_CODES`, and the field names inside `parcel_lookup.py` and `build_comp_values.py`), and the sold-price feed (`TRANSFER_API` and the parser in `fetch_sold_comps.py`). Output files and columns that say `i65` mean whatever highway `HIGHWAY_REF` names.
+The region-specific sources (the City of Franklin parcel layer URL, the Williamson Source property-transfer API, the Franklin anchor places, the I-65 highway reference, the Franklin map box and the TN state code) are the Williamson County, TN example. They are module constants and environment variables in `src/config.py` (with the sold-price source also in `src/fetch_sold_comps.py`). To use another area, swap the bounding box (`BBOX`, `SANITY_BOX`), the highway (`HIGHWAY_REF`), the anchor places (`ANCHORS_JSON`), the parcel layer (`PARCEL_URL`, `PARCEL_ZIPS`, `DETACHED_CODES`, `ATTACHED_CODES`, and the field names inside `parcel_lookup.py` and `build_comp_values.py`), the sold-price feed (`TRANSFER_API` and the parser in `fetch_sold_comps.py`), and the schools (`SCHOOL_ZONES`, `SCHOOL_ZONE_FIELD`, `SCHOOL_RATINGS_URL`, `SCHOOL_DISTRICTS`, `SCHOOL_DISTRICT_ZONES`; see "Schools" below). Output files and columns that say `i65` mean whatever highway `HIGHWAY_REF` names.
 
 ## What you supply
 
@@ -129,6 +133,7 @@ Plus, in `data/`:
 - `price_updates.json` (optional): `{"<mls>": new_price}` for price cuts after the export; a cut adds 2 to the deal score.
 - `subject.json` (optional): the one listing you want to track through the scenarios, see `examples/subject.example.json`. Fields: `mls`, `address`, `city`, `state`, `zip`, `community`, `price` (as listed), `price_no_extras` (price without any furnishings or extras that convey), `hoa`, `year`, `looks_year`, `beds`, `baths`, `garage`, `sqft`, `rent`, `tax`, `insurance`, `list_date`, and optionally `noise_override`. Required: `mls`, `address`, `community`, `zip`, `price`, `sqft`, `rent`, `tax`.
 - `condition.csv` (optional, for `COND=1`): columns `mls,condition,build_year,source,note`.
+- `raw/school_ratings.xlsx` or `.csv` (optional, for `SCHOOLS=1`): the state's school ratings file, downloaded by you; see "Schools" below.
 
 A Google Maps Platform key with the Places API (New) and Routes API enabled, in the environment variable `GOOGLE_MAPS_API_KEY`. Copy `.env.example` to `.env` and fill it in, or export it. The key is read from the environment only and is never written to a file or printed. Drive times are the only paid part: one Routes request per listing per time slot, cached in `data/routes_cache.json`.
 
@@ -149,6 +154,7 @@ python src/add_listing.py --coords-only         # only with a subject listing: i
 python src/parcel_lookup.py                     # parcel land use and acreage -> parcel_info.csv, house_type.csv
 python src/fetch_sold_comps.py                  # optional, slow (15 s per request): 12 months of sold prices
 python src/build_comp_values.py                 # optional: comp_values.csv for COMPS=1
+python src/fetch_schools.py                     # optional: zoned schools and ratings -> school_scores.csv for SCHOOLS=1
 python src/rerank_preferences.py                # ranks both houses -> preference_rank_A.csv, preference_rank_B.csv
 python src/add_listing.py                       # with a subject: re-rank with it included
 python src/run_scenarios.py                     # with a subject: the full scenario report
@@ -165,7 +171,8 @@ Drive times are for the coming Tuesday at 8:00 and 17:00 local time (`LOCAL_UTC_
 `run_scenarios.py` calls `add_listing.py` once per scenario and writes `data/scenario_report.md`. It shows the price each column is judged against, the subject's rank and score in each house, the leaders, and at the end a comps and calculations section: the subject's comp sales and comp value, its score worked factor by factor, and the comp sales behind every top-list listing (read from `data/comp_sales.csv`, which `build_comp_values.py` writes). Comps are on or off for both houses together, never one house only. `SKIP_RUNS=1` rebuilds the report from the existing outputs without re-running the scenarios.
 
 - Grid, 8 runs: comps off or on, times HOA in or out, times price without extras or as listed (`price_no_extras` and `price` in the subject file; `PRICE_NO_EXTRAS`, `PRICE_LISTED` and `SUBJECT_MLS` override them).
-- One-factor checks, from HOA in and without extras, each with comps off and on: no garage points, no yard points, dining and drive times instead of errands, House B highway noise on, and, when the subject file has `noise_override`, the computed noise instead of the on-site value. 8 or 10 runs.
+- Schools, 8 more runs: the same grid with school points on (`SCHOOLS=1`, `SCHOOL_W` points, default 15), run only when `data/school_scores.csv` has ratings; `SCHOOL_RUNS=0` skips them. Their ids end in `_sch`. The report also lists the zoned schools, rating and school score of the subject and the top listings. Without ratings the report says schools were not run.
+- One-factor checks, from schools off, HOA in and without extras, each with comps off and on: no garage points, no yard points, dining and drive times instead of errands, House B highway noise on, and, when the subject file has `noise_override`, the computed noise instead of the on-site value. 8 or 10 runs.
 - Top lists for each grid case, 10 rows each (`TOP`), and the leader in each case.
 
 Each run's ranking CSVs are kept as `preference_rank_{A,B}_s_<id>.csv` and its log in `data/scenario_logs/`.
@@ -179,6 +186,16 @@ Each run's ranking CSVs are kept as `preference_rank_{A,B}_s_<id>.csv` and its l
 - A closed-sales export from an MLS (with size, year, lot and days on market) would replace this and is better wherever you can get one.
 
 The full comps method is in METHOD.md.
+
+## Schools
+
+`fetch_schools.py` scores each listing on the public schools it is zoned for. No school data is shipped with this repo; it is fetched for the configured area when you run the script and written to the git-ignored data folder.
+
+- Zones: each listing's coordinates (from `listing_coords.csv`, never its address) are sent as a point query to the ArcGIS zone layers in `SCHOOL_ZONES`, one per level, and the school name is read from `SCHOOL_ZONE_FIELD`. Answers are cached in `data/raw/school_zones_cache.json`. The Williamson County, TN example uses the City of Franklin planning layers, where the Franklin Special School District appears as one zone per level. For another area, find the district or county GIS service that publishes attendance zones and set the three query URLs.
+- Ratings: a state school ratings file at `data/raw/school_ratings.xlsx` or `.csv`, `SCHOOL_RATINGS_FILE`, or downloaded once from `SCHOOL_RATINGS_URL`. Columns are found by header words (school name, district name, letter grade, score), or set with `SCHOOL_COLS`, e.g. `{"school": "School Name", "grade": "Letter Grade"}`. Only rows whose district contains a `SCHOOL_DISTRICTS` entry are used, so a same-named school elsewhere in the state never matches.
+- A zone that names a whole district (`SCHOOL_DISTRICT_ZONES`, zone-name text to district-name text) is scored as the mean of that district's rated schools at the level.
+
+It writes `data/school_scores.csv`: the zoned school at each level, each one's score from 0 to 1, their mean (`school_score`) and a note on anything missing. Then `SCHOOLS=1` adds school points to the ranking, and `run_scenarios.py` runs the grid with schools both off and on. The formula is in METHOD.md.
 
 ## Layout
 

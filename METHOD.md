@@ -22,7 +22,7 @@ Base weights, points out of 100:
 | Errands (dining factor)                 | 22      | 20      |
 | Looks                                   | 21      | 16      |
 
-Garage points (`GARAGE_W`, 0 by default, 8 in the scenarios) and house-and-yard points (`YARD_W` for House A, `YARD_W_B` for House B, 0 by default, 10 in the scenarios) are added on top. The four base weights shrink to the remainder: each is multiplied by `k = (100 - garage - yard) / 100`. With the defaults k is 1.0; with the scenario settings (garage 8, yard 10) it is 0.82. A listing's total is `k x (sum of weight x factor score) + garage points x garage score + yard points x yard score`.
+Garage points (`GARAGE_W`, 0 by default, 8 in the scenarios) and house-and-yard points (`YARD_W` for House A, `YARD_W_B` for House B, 0 by default, 10 in the scenarios) and school points (`SCHOOL_W`, 15, counted only with `SCHOOLS=1`) are added on top. The four base weights shrink to the remainder: each is multiplied by `k = (100 - garage - yard - schools) / 100`. With the defaults k is 1.0; with the scenario settings (garage 8, yard 10) it is 0.82, and 0.67 with schools on. A listing's total is `k x (sum of weight x factor score) + garage points x garage score + yard points x yard score + school points x school score`.
 
 Why these weights: money counts most for a rental because the return is the point of buying it; for a house to live in, the commute, errands and looks carry more of the day-to-day value. The highway weight was set highest of the non-money factors because drive time to an interstate exit has the largest measured effect on price in the research read (see [PREFERENCE_RESEARCH.md](PREFERENCE_RESEARCH.md)); looks was held down because published design premiums are confounded with build year and quality. These are judgment anchored to that research, not fitted values. Change them in `WEIGHTS` in `rerank_preferences.py`.
 
@@ -87,6 +87,16 @@ Rate from public remarks or listing photos only. A `build_year` in that file rep
 - Garage score: 0 spaces 0, 1 space 0.5, 2 or more 1.0. Matters where most listings have no garage or one.
 - Yard score: `0.6` for a detached house plus `0.4 x min(lot acres, 0.5) / 0.5`; condos and townhomes 0. Applies to both houses. Detached status and acres come from `house_type.csv`.
 
+## Schools (`SCHOOLS=1`)
+
+School score: the percentile, among all listings, of the mean rating of the zoned elementary, middle and high school, from `school_scores.csv` (`fetch_schools.py`). Higher is better. It is worth `SCHOOL_W` points (default 15) in both houses, and the four base weights shrink to make room. A listing with no rated school scores 0.5, the middle, so a missing rating neither helps nor hurts it.
+
+Each school's rating is 0 to 1: a numeric score on the 1 to 5 letter-grade scale becomes `(score - 1) / 4`, a larger number is read as a percentage, and a letter alone maps A 1.0, B 0.75, C 0.5, D 0.25, F 0. A zone that covers a whole district scores the mean of that district's rated schools at that level.
+
+Reason: whether schools should count depends on the buyer. A household whose children will attend the zoned schools pays for them; one whose children will not should not have them move the ranking. So the scenario runner ranks every grid case both ways, and the one-factor checks stay at schools off.
+
+Limits: a school letter grade is one year's state measure, and a zone line can move between years. Check the zone with the district before relying on it.
+
 ## HOA switch (`HOA_IN`)
 
 `HOA_IN=0` removes monthly carrying costs from money so you can see the ranking with and without them. House A: the 10-year cost becomes price per sq ft (HOA and the matching detached upkeep both drop, so a house is not charged upkeep that a condo is excused from). House B: the HOA is added back to NOI.
@@ -124,10 +134,11 @@ All are environment variables, set per run.
 | `UPKEEP_DETACHED`, `TENYR_YEARS`     | 200, 10      | monthly upkeep for detached houses; years in the cost      |
 | `ERRANDS`                            | off          | `1` uses restaurants, groceries and shopping centers       |
 | `GARAGE_W`, `YARD_W`, `YARD_W_B`     | 0, 0, 0      | extra points for garage and yard                           |
-| `HOUSE_NOISE_A`, `HOUSE_NOISE_B`     | 1, 1          | noise scale per house; `0` turns it off             |
+| `HOUSE_NOISE_A`, `HOUSE_NOISE_B`     | 1, 1         | noise scale per house; `0` turns it off                    |
 | `NOISE_OVERRIDE`                     | none         | `A:<mls>=0.15` replaces the computed penalty for a listing |
 | `COMPS`, `COMP_BLEND`, `COMP_HOUSES` | off, 0.5, AB | comps blend and which houses it applies to                 |
 | `COND`, `COND_BLEND`                 | off, 0.5     | condition blend into looks                                 |
+| `SCHOOLS`, `SCHOOL_W`                | off, 15      | zoned-school points from `school_scores.csv`               |
 | `SCORED`, `RANK_SUFFIX`              | scored file  | input file and output suffix                               |
 
 The comments at the top of `src/rerank_preferences.py` are the authority if this table and the code ever differ.

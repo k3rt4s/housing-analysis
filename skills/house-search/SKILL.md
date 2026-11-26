@@ -20,13 +20,15 @@ Follow the README's run order. Redirect long output to a file and read the file.
 1. `score_listings.py --phase baseline`, then `--phase full`.
 2. `geocode_listings.py`, `fetch_pois.py`.
 3. Optional: `parcel_lookup.py`, `fetch_sold_comps.py` (slow), `build_comp_values.py`.
-4. `rerank_preferences.py` with the user's switches.
-5. For one subject listing: `data/subject.json` (from `examples/subject.example.json`), then `add_listing.py`, then `run_scenarios.py`. `SKIP_RUNS=1` rebuilds the report from existing outputs.
+4. Optional, schools: ask whether children will attend the schools a home is zoned for. Either way, get the state's school ratings file from the user (they download it; it is never shipped) into `data/raw/school_ratings.xlsx` or `.csv`, check the `SCHOOL_*` settings in `src/config.py` for their area, then run `fetch_schools.py`. Read its notes for zones or schools it could not match.
+5. `rerank_preferences.py` with the user's switches (`SCHOOLS=1` counts school points).
+6. For one subject listing: `data/subject.json` (from `examples/subject.example.json`), then `add_listing.py`, then `run_scenarios.py`. `SKIP_RUNS=1` rebuilds the report from existing outputs.
 
 ## Reading the results
 
 - Show the user the top of each house's ranking and where the subject lands.
-- State what drives a result by pointing to its factor: money, highway, errands, looks, garage, yard, and comps when on. `scenario_report.md` has the subject's score worked factor by factor.
+- State what drives a result by pointing to its factor: money, highway, errands, looks, garage, yard, schools and comps when on.
+- When school ratings are present, the report ranks every case with schools counted and with them left out. Lead with the one that fits the user: schools off if their children will not attend the zoned schools. `scenario_report.md` has the subject's score worked factor by factor.
 - Say plainly what is an estimate: rent, upkeep, insurance and tax inputs, and anything marked estimate in `research_inputs.json`.
 - Say what public sold-comp data cannot show: there is no sold square footage, so a comp value is a proxy. A closed-sales export would be better.
 - Check `house_type.csv` by hand before trusting yard points; a wrong parcel match changes them.
