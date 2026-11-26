@@ -125,18 +125,49 @@ def find_cols(header):
     over = json.loads(os.environ.get("SCHOOL_COLS", "") or "{}")
     h = [x.strip().lower() for x in header]
 
-    def pick(key, test):
+    def pick(key, *tests):
         if key in over:
             want = over[key].strip().lower()
             if want not in h:
                 sys.exit(f"STOP: SCHOOL_COLS {key}={over[key]!r} is not a column in the ratings file; header: {header}")
             return h.index(want)
-        return next((i for i, x in enumerate(h) if test(x)), None)
+        for test in tests:
+            i = next((i for i, x in enumerate(h) if test(x)), None)
+            if i is not None:
+                return i
+        return None
     return {"school": pick("school", lambda x: "school" in x and "name" in x),
-            "district": pick("district", lambda x: ("district" in x or "system" in x)
-                             and not re.search(r"\b(number|id|code|no)\b", x)),
-            "grade": pick("grade", lambda x: "letter" in x and "grade" in x and "score" not in x),
-            "score": pick("score", lambda x: "score" in x and ("overall" in x or "grade" in x))}
+            "district": pick("district", lambda x: ("district" in x or "system" in x) and "name" in x,
+                             lambda x: ("district" in x or "system" in x)
+                             and not re.search(r"\b(number|id|code|no)\b", x.replace("_", " "))),
+            # lg_grade and lg_score are the overall letter grade and 1-5 score in Tennessee's A-F file.
+            "grade": pick("grade", lambda x: "letter" in x and "grade" in x and "score" not in x,
+                          lambda x: x in ("lg_grade", "overall_grade")),
+            "score": pick("score", lambda x: "score" in x and ("overall" in x or "grade" in x),
+                          lambda x: x in ("lg_score", "overall_score"))}
+
+
+# Grade-band columns (Y or N per school) name the levels a school serves, e.g. Tennessee's grade_band_3-5. When a
+# file has them they decide a school's level; otherwise its name words do (LEVEL_WORDS).
+BAND_LEVELS = {"3-5": "elementary", "6-8": "middle", "9-12": "high"}
+
+
+def band_cols(header):
+    """Return {level: column index} of the grade-band columns in the header, or {} when it has none."""
+    out = {}
+    for i, x in enumerate(x.strip().lower() for x in header):
+        if "band" in x:
+            for band, level in BAND_LEVELS.items():
+                if x.endswith(band):
+                    out[level] = i
+    return out
+
+
+def in_level(rating, level):
+    """Return True when a rated school serves the level, by its grade bands if known, else by its name."""
+    if rating.get("levels") is not None:
+        return level in rating["levels"]
+    return any(re.search(rf"\b{w}\b", rating["school"].lower()) for w in LEVEL_WORDS.get(level, (level,)))
 
 
 def norm(name):
@@ -153,6 +184,7 @@ def build_ratings():
         return None, "no ratings file"
     hi = next(i for i, r in enumerate(rows) if sum(1 for x in r if x.strip()) >= 3)
     cols = find_cols(rows[hi])
+    bands = band_cols(rows[hi])
     if cols["school"] is None or (cols["grade"] is None and cols["score"] is None):
         sys.exit(f"STOP: could not find school name and grade/score columns in {path}; header: {rows[hi]}. Set SCHOOL_COLS.")
     if DISTRICTS and cols["district"] is None:
@@ -174,8 +206,10 @@ def build_ratings():
                 pass
         if score is None and cols["grade"] is not None and len(r) > cols["grade"]:
             score = LETTER.get(r[cols["grade"]].strip().upper()[:1])
+        levels = {lv for lv, i in bands.items() if len(r) > i and r[i].strip().upper().startswith("Y")} if bands else None
         if score is not None:
-            out.append({"school": r[cols["school"]].strip(), "district": dist, "key": norm(r[cols["school"]]), "score": score})
+            out.append({"school": r[cols["school"]].strip(), "district": dist, "key": norm(r[cols["school"]]),
+                        "score": score, "levels": levels})
     return out, f"{len(out)} rated schools from {path.name}"
 
 
@@ -186,12 +220,18 @@ def score_zone(name, level, ratings):
     for zone_sub, district in DISTRICT_ZONES.items():
         if zone_sub.lower() in name.lower():
             pool = [r for r in ratings if district.lower() in r["district"].lower()]
-            lvl = [r for r in pool if any(re.search(rf"\b{w}\b", r["school"].lower()) for w in LEVEL_WORDS.get(level, (level,)))]
+            lvl = [r for r in pool if in_level(r, level)]
             use = lvl
             if not use:
                 return None, f"{name}: no rated {level} schools in {district}"
             return statistics.mean(r["score"] for r in use), f"{name}: mean of {len(use)} {district} schools"
-    hits = [r for r in ratings if r["key"] == norm(name)]
+    key = norm(name)
+    hits = [r for r in ratings if r["key"] == key]
+    if not hits:
+        # Zone layers often drop a namesake's first names ("Smith High" for "John A Smith High School"), so accept
+        # rated schools at this level whose name ends with the zone's, when exactly one does.
+        tail = [r for r in ratings if r["key"].endswith(" " + key) and in_level(r, level)]
+        hits = tail if len(tail) == 1 else []
     if not hits:
         return None, f"{name}: no rating match"
     return statistics.mean(r["score"] for r in hits), ""
