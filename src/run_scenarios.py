@@ -249,7 +249,7 @@ def main():
             if r and r["mls"] not in [x["mls"] for x in seen]:
                 seen.append(r)
         L += [f"### Zoned schools: subject and the top {TOP} (schools on, comps on, HOA in, without extras)", "",
-              f"School points = {SCHOOL_W:g} x the percentile, among all listings, of the mean rating of the zoned "
+              f"School points = {SCHOOL_W:g} x the percentile, among the house's candidate listings, of the mean rating of the zoned "
               "elementary, middle and high school (state ratings file; a whole-district zone uses that district's "
               "schools at the level). A listing with no rated school scores 0.5.", "",
               "| Listing | Zoned schools | Mean rating (0-1) | School score |", "| --- | --- | --- | --- |"]

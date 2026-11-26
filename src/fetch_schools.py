@@ -127,10 +127,14 @@ def find_cols(header):
 
     def pick(key, test):
         if key in over:
-            return h.index(over[key].strip().lower())
+            want = over[key].strip().lower()
+            if want not in h:
+                sys.exit(f"STOP: SCHOOL_COLS {key}={over[key]!r} is not a column in the ratings file; header: {header}")
+            return h.index(want)
         return next((i for i, x in enumerate(h) if test(x)), None)
     return {"school": pick("school", lambda x: "school" in x and "name" in x),
-            "district": pick("district", lambda x: ("district" in x or "system" in x) and "name" in x),
+            "district": pick("district", lambda x: ("district" in x or "system" in x)
+                             and not re.search(r"\b(number|id|code|no)\b", x)),
             "grade": pick("grade", lambda x: "letter" in x and "grade" in x and "score" not in x),
             "score": pick("score", lambda x: "score" in x and ("overall" in x or "grade" in x))}
 
@@ -151,6 +155,9 @@ def build_ratings():
     cols = find_cols(rows[hi])
     if cols["school"] is None or (cols["grade"] is None and cols["score"] is None):
         sys.exit(f"STOP: could not find school name and grade/score columns in {path}; header: {rows[hi]}. Set SCHOOL_COLS.")
+    if DISTRICTS and cols["district"] is None:
+        sys.exit(f"STOP: SCHOOL_DISTRICTS is set but no district column was found in {path}; header: {rows[hi]}. "
+                 "Set SCHOOL_COLS district, or SCHOOL_DISTRICTS to empty to use every row.")
     out = []
     for r in rows[hi + 1:]:
         if len(r) <= cols["school"] or not r[cols["school"]].strip():
@@ -179,10 +186,10 @@ def score_zone(name, level, ratings):
     for zone_sub, district in DISTRICT_ZONES.items():
         if zone_sub.lower() in name.lower():
             pool = [r for r in ratings if district.lower() in r["district"].lower()]
-            lvl = [r for r in pool if any(w in r["school"].lower() for w in LEVEL_WORDS.get(level, (level,)))]
-            use = lvl or pool
+            lvl = [r for r in pool if any(re.search(rf"\b{w}\b", r["school"].lower()) for w in LEVEL_WORDS.get(level, (level,)))]
+            use = lvl
             if not use:
-                return None, f"{name}: no rated schools in {district}"
+                return None, f"{name}: no rated {level} schools in {district}"
             return statistics.mean(r["score"] for r in use), f"{name}: mean of {len(use)} {district} schools"
     hits = [r for r in ratings if r["key"] == norm(name)]
     if not hits:

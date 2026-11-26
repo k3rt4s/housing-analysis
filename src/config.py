@@ -105,9 +105,10 @@ SCHOOL_ZONE_FIELD = os.environ.get("SCHOOL_ZONE_FIELD", "Name")  # the zone laye
 # Direct link to the state school ratings file (.xlsx or .csv). Empty: save the file yourself as
 # data/raw/school_ratings.xlsx or .csv (or set SCHOOL_RATINGS_FILE). Tennessee publishes school letter grades.
 SCHOOL_RATINGS_URL = os.environ.get("SCHOOL_RATINGS_URL", "")
-# Districts to keep from a statewide file, semicolon separated text matched inside the district name.
-SCHOOL_DISTRICTS = os.environ.get("SCHOOL_DISTRICTS", "Williamson County;Franklin").split(";")
+# Districts to keep from a statewide file, semicolon separated text matched inside the district name. Make each one
+# specific: "Franklin S" keeps Franklin SSD (Franklin Special School District) and leaves out Franklin County.
+SCHOOL_DISTRICTS = os.environ.get("SCHOOL_DISTRICTS", "Williamson County;Franklin S").split(";")
 # Zones that name a whole district instead of a school, JSON {"zone-name text": "district-name text"}; such a zone
 # scores the mean of that district's schools at the level. Franklin Special School District is one zone per level.
 SCHOOL_DISTRICT_ZONES = json.loads(os.environ.get("SCHOOL_DISTRICT_ZONES", "") or json.dumps(
-    {"Franklin Special District": "Franklin"}))
+    {"Franklin Special District": "Franklin S"}))

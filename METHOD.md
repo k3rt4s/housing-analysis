@@ -89,7 +89,7 @@ Rate from public remarks or listing photos only. A `build_year` in that file rep
 
 ## Schools (`SCHOOLS=1`)
 
-School score: the percentile, among all listings, of the mean rating of the zoned elementary, middle and high school, from `school_scores.csv` (`fetch_schools.py`). Higher is better. It is worth `SCHOOL_W` points (default 15) in both houses, and the four base weights shrink to make room. A listing with no rated school scores 0.5, the middle, so a missing rating neither helps nor hurts it.
+School score: the percentile, among the house's candidate listings, of the mean rating of the zoned elementary, middle and high school, from `school_scores.csv` (`fetch_schools.py`). Higher is better. It is worth `SCHOOL_W` points (default 15) in both houses, and the four base weights shrink to make room. A listing with no rated school scores 0.5, the middle, so a missing rating neither helps nor hurts it.
 
 Each school's rating is 0 to 1: a numeric score on the 1 to 5 letter-grade scale becomes `(score - 1) / 4`, a larger number is read as a percentage, and a letter alone maps A 1.0, B 0.75, C 0.5, D 0.25, F 0. A zone that covers a whole district scores the mean of that district's rated schools at that level.
 
