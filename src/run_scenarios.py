@@ -14,8 +14,11 @@ import rerank_preferences as rp  # noqa: E402
 # Each scenario is one call of add_listing.py with its own env and SUBJECT_SUFFIX "_s_<id>", so every output is kept.
 # Comps are on or off for both houses together, never one house only.
 #
-# Grid: comps {off, on} x HOA {in, out} x price {without extras, as listed}.
-# Checks: from the base (HOA in, without extras), one factor at a time is switched off, each with comps off and on:
+# Grid: comps {off, on} x HOA {in, out} x price {without extras, as listed} x schools {off, on}. Schools on adds
+# SCHOOL_W points (default 15) from school_scores.csv (fetch_schools.py) and runs only when that file has ratings;
+# the report says so when it does not. Schools-off ids have no suffix, schools-on ids end in "_sch". SCHOOL_RUNS=0
+# skips the schools-on half.
+# Checks: from the base (schools off, HOA in, without extras), one factor at a time is switched off, each with comps off and on:
 # garage points, yard points, errands (back to dining plus drive times), the on-site noise override (only when the
 # subject file has one), and House B highway noise turned back on.
 #
@@ -48,13 +51,8 @@ WEIGHTS = rp.WEIGHTS
 COMP_BLEND = rp.COMP_BLEND
 ELASTICITY = float(os.environ.get("SIZE_ELASTICITY", "0.7"))  # same as build_comp_values.py
 MIN_PRICE = os.environ.get("MIN_PRICE", "150000")
+SCHOOL_W = float(os.environ.get("SCHOOL_W", "15"))  # same default as rerank_preferences.py
 
-SCENARIOS = []  # (id, group, label, env overrides)
-for comps in ("0", "1"):
-    for hoa in ("1", "0"):
-        for pid, price in (("no", P_NO), ("listed", P_LISTED)):
-            SCENARIOS.append((f"c{comps}_h{hoa}_{pid}", "grid", (comps, hoa, pid),
-                              {"COMPS": comps, "HOA_IN": hoa, "SUBJECT_PRICE": price}))
 CHECKS = [
     ("nogarage", "No garage points", {"GARAGE_W": "0"}),
     ("noyard", "No yard points", {"YARD_W": "0", "YARD_W_B": "0"}),
@@ -63,9 +61,6 @@ CHECKS = [
 ]
 if "NOISE_OVERRIDE" in BASE_ENV:
     CHECKS.insert(3, ("nonoiseov", "Computed highway noise, no on-site override", {"NOISE_OVERRIDE": ""}))
-for comps in ("0", "1"):
-    for cid, label, env in CHECKS:
-        SCENARIOS.append((f"c{comps}_{cid}", "check", (comps, cid), {"COMPS": comps, "SUBJECT_PRICE": P_NO, **env}))
 
 
 def num(x):
@@ -78,6 +73,31 @@ def num(x):
 def money(x):
     v = num(x)
     return f"${v:,.0f}" if v is not None else "-"
+
+
+def schools_ready():
+    """True when school_scores.csv exists and rates at least one listing."""
+    p = DATA / "school_scores.csv"
+    if not p.is_file():
+        return False
+    with open(p, encoding="utf-8", newline="") as fh:
+        return any(num(r.get("school_score")) is not None for r in csv.DictReader(fh))
+
+
+def build_scenarios(school_sets):
+    """Return (id, group, key, env) for the grid at each (SCHOOLS value, id suffix), then the checks at schools off."""
+    out = []
+    for sch, sfx in school_sets:
+        for comps in ("0", "1"):
+            for hoa in ("1", "0"):
+                for pid, price in (("no", P_NO), ("listed", P_LISTED)):
+                    out.append((f"c{comps}_h{hoa}_{pid}{sfx}", "grid", (comps, hoa, pid, sch),
+                                {"COMPS": comps, "HOA_IN": hoa, "SUBJECT_PRICE": price, "SCHOOLS": sch}))
+    for comps in ("0", "1"):
+        for cid, label, env in CHECKS:
+            out.append((f"c{comps}_{cid}", "check", (comps, cid),
+                        {"COMPS": comps, "SUBJECT_PRICE": P_NO, "SCHOOLS": "0", **env}))
+    return out
 
 
 def run(sid, env_over):
@@ -129,8 +149,10 @@ def cell(rows, with_ratio=False):
 
 
 def main():
+    ready = schools_ready() and os.environ.get("SCHOOL_RUNS", "1") == "1"
+    school_sets = [("0", "")] + ([("1", "_sch")] if ready else [])
     res = {}
-    for sid, group, key, env in SCENARIOS:
+    for sid, group, key, env in build_scenarios(school_sets):
         if os.environ.get("SKIP_RUNS") != "1":
             rc, log = run(sid, env)
             if rc != 0:
@@ -168,26 +190,36 @@ def main():
          "| HOA | Price case | Comps off, A | Comps off, B | Comps on, A | Comps on, B |",
          "| --- | --- | --- | --- | --- | --- |",
          f"| | Price judged against | asking only | asking only | {price_on} | {price_on} |"]
-    for hoa in ("1", "0"):
-        for pid, price, pl in (("no", P_NO, "without extras"), ("listed", P_LISTED, "as listed")):
-            off, on = res[f"c0_h{hoa}_{pid}"], res[f"c1_h{hoa}_{pid}"]
-            L.append(f"| {'in' if hoa == '1' else 'out'} | {pl}, {money(price)} | {cell(off[0])} | {cell(off[1])} | "
-                     f"{cell(on[0], True)} | {cell(on[1], True)} |")
+    for sch, sfx in school_sets:
+        L.append(f"| **Schools {'on' if sch == '1' else 'off'}** | | | | | |")
+        for hoa in ("1", "0"):
+            for pid, price, pl in (("no", P_NO, "without extras"), ("listed", P_LISTED, "as listed")):
+                off, on = res[f"c0_h{hoa}_{pid}{sfx}"], res[f"c1_h{hoa}_{pid}{sfx}"]
+                L.append(f"| {'in' if hoa == '1' else 'out'} | {pl}, {money(price)} | {cell(off[0])} | {cell(off[1])} | "
+                         f"{cell(on[0], True)} | {cell(on[1], True)} |")
+    if ready:
+        L += ["", f"Schools on: {SCHOOL_W:g} of the 100 points rate the zoned elementary, middle and high schools; "
+              "the other factors scale down to make room. Use schools off when the buyer's children will not attend "
+              "the zoned schools."]
+    else:
+        L += ["", "Schools on: not run. school_scores.csv has no ratings yet (run fetch_schools.py with the state "
+              "school ratings file), so every case is schools off."]
     L += ["", "Leader in each case (or the runner-up when the subject leads):", "",
           "| Case | House A | House B |", "| --- | --- | --- |"]
-    for comps in ("0", "1"):
-        for hoa in ("1", "0"):
-            for pid, pl in (("no", "without extras"), ("listed", "as listed")):
-                a, b = res[f"c{comps}_h{hoa}_{pid}"]
 
-                def lead(rows):
-                    r = rows[0] if rows[0]["mls"] != SUBJECT else rows[1]
-                    tag = "" if rows[0]["mls"] != SUBJECT else "runner-up "
-                    return f"{tag}{name(r)} {r['total']}"
-                L.append(f"| comps {'on' if comps == '1' else 'off'}, HOA {'in' if hoa == '1' else 'out'}, {pl} | "
-                         f"{lead(a)} | {lead(b)} |")
+    def lead(rows):
+        r = rows[0] if rows[0]["mls"] != SUBJECT else rows[1]
+        tag = "" if rows[0]["mls"] != SUBJECT else "runner-up "
+        return f"{tag}{name(r)} {r['total']}"
+    for sch, sfx in school_sets:
+        for comps in ("0", "1"):
+            for hoa in ("1", "0"):
+                for pid, pl in (("no", "without extras"), ("listed", "as listed")):
+                    a, b = res[f"c{comps}_h{hoa}_{pid}{sfx}"]
+                    L.append(f"| schools {'on' if sch == '1' else 'off'}, comps {'on' if comps == '1' else 'off'}, "
+                             f"HOA {'in' if hoa == '1' else 'out'}, {pl} | {lead(a)} | {lead(b)} |")
 
-    L += ["", "## 2. One factor at a time (HOA in, without extras)", "",
+    L += ["", "## 2. One factor at a time (schools off, HOA in, without extras)", "",
           "| Change | Comps off, A | Comps off, B | Comps on, A | Comps on, B |", "| --- | --- | --- | --- | --- |",
           f"| Price judged against | {money(P_NO)} asking | {money(P_NO)} asking | {money(P_NO)} vs {cv_txt} | {money(P_NO)} vs {cv_txt} |",
           f"| None (base) | {cell(res['c0_h1_no'][0])} | {cell(res['c0_h1_no'][1])} | {cell(res['c1_h1_no'][0], True)} | {cell(res['c1_h1_no'][1], True)} |"]
@@ -196,18 +228,34 @@ def main():
         L.append(f"| {label} | {cell(off[0])} | {cell(off[1])} | {cell(on[0], True)} | {cell(on[1], True)} |")
 
     L += ["", f"## 3. Top {TOP} in each grid case", ""]
-    for comps in ("0", "1"):
-        for hoa in ("1", "0"):
-            for pid, pl in (("no", "without extras"), ("listed", "as listed")):
-                a, b = res[f"c{comps}_h{hoa}_{pid}"]
-                L += [f"### Comps {'on' if comps == '1' else 'off'}, HOA {'in' if hoa == '1' else 'out'}, {pl}", "",
-                      "| # | House A | Score | Price | Ratio | House B | Score | Price | Ratio |",
-                      "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
-                for i in range(min(TOP, len(a), len(b))):
-                    ra, rb = a[i], b[i]
-                    L.append(f"| {i + 1} | {name(ra)} | {ra['total']} | {money(ra['price'])} | {ratio(ra)} | "
-                             f"{name(rb)} | {rb['total']} | {money(rb['price'])} | {ratio(rb)} |")
-                L.append("")
+    for sch, sfx in school_sets:
+        for comps in ("0", "1"):
+            for hoa in ("1", "0"):
+                for pid, pl in (("no", "without extras"), ("listed", "as listed")):
+                    a, b = res[f"c{comps}_h{hoa}_{pid}{sfx}"]
+                    L += [f"### Schools {'on' if sch == '1' else 'off'}, comps {'on' if comps == '1' else 'off'}, "
+                          f"HOA {'in' if hoa == '1' else 'out'}, {pl}", "",
+                          "| # | House A | Score | Price | Ratio | House B | Score | Price | Ratio |",
+                          "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+                    for i in range(min(TOP, len(a), len(b))):
+                        ra, rb = a[i], b[i]
+                        L.append(f"| {i + 1} | {name(ra)} | {ra['total']} | {money(ra['price'])} | {ratio(ra)} | "
+                                 f"{name(rb)} | {rb['total']} | {money(rb['price'])} | {ratio(rb)} |")
+                    L.append("")
+    if ready:
+        a, b = res["c1_h1_no_sch"]
+        seen = []
+        for r in [place(a)[1]] + a[:TOP] + b[:TOP]:
+            if r and r["mls"] not in [x["mls"] for x in seen]:
+                seen.append(r)
+        L += [f"### Zoned schools: subject and the top {TOP} (schools on, comps on, HOA in, without extras)", "",
+              f"School points = {SCHOOL_W:g} x the percentile, among the house's candidate listings, of the mean rating of the zoned "
+              "elementary, middle and high school (state ratings file; a whole-district zone uses that district's "
+              "schools at the level). A listing with no rated school scores 0.5.", "",
+              "| Listing | Zoned schools | Mean rating (0-1) | School score |", "| --- | --- | --- | --- |"]
+        for r in seen:
+            L.append(f"| {name(r)} | {r.get('schools_zoned', '')} | {r.get('school_raw') or '-'} | {r.get('s_school', '')} |")
+        L.append("")
 
     # 4. Comps and calculations
     L += ["## 4. Comps and calculations", "",
@@ -220,7 +268,8 @@ def main():
           "6. Ratio = asking price / comp value. Under 1.00 is below comps.",
           f"7. Money score with comps on = {1 - COMP_BLEND:.1f} x the asking-price score + {COMP_BLEND:.1f} x (1 - percentile of the ratio among all listings). "
           "The asking-price score is House A's 10-year cost per sq ft percentile (lower is better) or House B's cap rate percentile.",
-          "8. Total = (100 - garage - yard) / 100 x (money, highway, errands and looks points) + garage points + yard points.", ""]
+          "8. Total = (100 - garage - yard - schools) / 100 x (money, highway, errands and looks points) + garage points + yard points "
+          f"+ school points (0 with schools off, {SCHOOL_W:g} x the school score with schools on).", ""]
 
     def comp_block(mls, title):
         v = comp_vals.get(mls, {})

@@ -82,6 +82,13 @@ HOA_IN = os.environ.get("HOA_IN", "1") == "1"
 COND_ON = os.environ.get("COND", "0") == "1"
 COND_BLEND = float(os.environ.get("COND_BLEND", "0.5"))
 COND_SCORE = {"remodeled": 1.0, "updated": 0.7, "original": 0.4, "needs_work": 0.1}
+# SCHOOLS=1: school points out of 100 for both houses (SCHOOL_W, default 15), from school_scores.csv
+# (fetch_schools.py): the percentile of the mean rating of the zoned elementary, middle and high school. The base four
+# shrink to make room, as for garage and yard. A listing with no rated school scores the middle (0.5). Default 0 leaves
+# schools out. Reason: some buyers' children will attend the zoned schools and some will not, so run_scenarios.py
+# ranks every case both ways.
+SCHOOLS = os.environ.get("SCHOOLS", "0") == "1"
+SCHOOL_W = float(os.environ.get("SCHOOL_W", "15")) if SCHOOLS else 0.0
 B_MIN_YEAR = 1980  # old downtown condos dropped from House B (reserved; the filter is not applied in this script)
 ANCHOR_QUERIES = config.ANCHORS
 MI = 1609.344
@@ -313,6 +320,19 @@ def main():
             yl = max(0.0, min(1.0, (y - 1975) / 50))
             r["looks"] = (1 - COND_BLEND) * yl + COND_BLEND * COND_SCORE[cd["condition"]]
 
+    SCH = {}
+    if SCHOOLS:
+        sp = GEO / "school_scores.csv"
+        if not sp.exists():
+            sys.exit("STOP: SCHOOLS=1 needs school_scores.csv in the data folder; run src/fetch_schools.py first.")
+        SCH = {r["mls"]: r for r in read_csv(sp)}
+        if not any(num(r.get("school_score")) is not None for r in SCH.values()):
+            sys.exit("STOP: SCHOOLS=1 but school_scores.csv has no ratings; set the ratings source and rerun fetch_schools.py.")
+    for r in active:
+        s = SCH.get(r["mls"], {})
+        r["schools_zoned"] = " / ".join(x for x in (s.get("elementary"), s.get("middle"), s.get("high")) if x)
+        r["school_raw"] = num(s.get("school_score"))
+
     def rank(cands, house, money_field):
         w = WEIGHTS[house]
         f_money = pct_rank([num(c[money_field]) for c in cands])
@@ -322,7 +342,10 @@ def main():
         f_ctr = pct_rank([c["center_peak_min"] for c in cands])
         f_shop = pct_rank([c["shopping_mi"] for c in cands])
         f_comp = pct_rank([c.get("comp_ratio") for c in cands])
+        f_sch = pct_rank([c.get("school_raw") for c in cands])
         for c in cands:
+            sv = f_sch(c.get("school_raw")) if SCHOOLS else None
+            c["s_school"] = sv if sv is not None else (0.5 if SCHOOLS else 0.0)
             m = f_money(num(c[money_field]))
             h = f_hwy(c["i65_peak_min"])
             if money_field == "tenyr_ppsf":
@@ -347,10 +370,10 @@ def main():
             c["lot_acres"] = float(ht["lot_acres"]) if ht else ""
             c["s_yard"] = (0.6 + 0.4 * min(c["lot_acres"], 0.5) / 0.5) if ht else 0.0
             yw = YARD_W[house]
-            k = (100 - GARAGE_W - yw) / 100
+            k = (100 - GARAGE_W - yw - SCHOOL_W) / 100
             c["total"] = round(k * (w["money"] * c["s_money"] + w["highway"] * c["s_highway"] +
                                     w["dining"] * c["s_dining"] + w["looks"] * c["s_looks"]) +
-                               GARAGE_W * c["s_garage"] + yw * c["s_yard"], 1)
+                               GARAGE_W * c["s_garage"] + yw * c["s_yard"] + SCHOOL_W * c["s_school"], 1)
         return sorted(cands, key=lambda c: -c["total"])
 
     cands_a = [dict(r) for r in active]
@@ -364,7 +387,8 @@ def main():
             "comp_est_value", "comp_ratio", "condition", "est_rent", "noi_annual", "cap_rate_pct", "rental_status",
             "i65_am_min", "i65_pm_min", "i65_peak_min", "i65_dist_mi", "noise_pen"] + anchor_cols + [
             "restaurants_1mi", "grocery_mi", "shopping_mi", "noise_used", "s_money", "s_highway", "s_dining",
-            "s_looks", "garage", "s_garage", "detached", "lot_acres", "s_yard", "total", "coord_src"]
+            "s_looks", "garage", "s_garage", "detached", "lot_acres", "s_yard", "schools_zoned", "school_raw", "s_school", "total",
+            "coord_src"]
     for name, data in (("A", A), ("B", B)):
         out = GEO / f"preference_rank_{name}{os.environ.get('RANK_SUFFIX', '')}.csv"
         with open(out, "w", newline="", encoding="utf-8") as fh:
