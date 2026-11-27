@@ -1,6 +1,6 @@
 # Method
 
-Every factor, its formula, its weight and the reason for it. All switches are environment variables read by `src/rerank_preferences.py`; the scenario runner sets its own base (money `tenyr`, errands on, garage 8, yard 10), shown where each factor is described.
+Every factor, its formula, its weight and the reason for it. All switches are environment variables read by `src/rerank_preferences.py`; the scenario runner sets its own base (money `tenyr`, errands on with big-box stores counted as shopping, highway times to the on-ramp start, garage 8, yard 10, House B noise off, and 10 points off typed flats when `unit_type.csv` exists), shown where each factor is described.
 
 ## Ranking in general
 
@@ -64,7 +64,7 @@ Noise penalty: 0.5 within 0.25 miles of the highway line, tapering linearly to 0
 With `ERRANDS=1` (scenario base): `0.4 x restaurant density + 0.3 x grocery closeness + 0.3 x shopping-center closeness`. Without it: `0.5 x dining + 0.2 x grocery + 0.3 x nearest-anchor drive time`.
 
 - Restaurant density: counts OSM restaurants around the listing, each weighted 1 within 0.5 mi, tapering `(2 - d) / 1.5` out to 2 miles, with the count capped at 80, then percentile-ranked.
-- Grocery and shopping-center closeness: distance to the nearest one, `1 - percentile`. Shopping centers are OSM shops filtered by `NOT_SHOPPING` and `SHOPPING_NAME_REGEX` in `config.py`.
+- Grocery and shopping-center closeness: distance to the nearest one, `1 - percentile`. Shopping centers are OSM shops filtered by `NOT_SHOPPING` and `SHOPPING_NAME_REGEX` in `config.py`. With `SHOP_BIGBOX=1` (on in the scenarios) the big-box stores named in `BIGBOX_NAMES` (default Target, Walmart Supercenter, Costco), which `fetch_pois.py` saves with the groceries, count as shopping destinations too. Reason: a strip center anchored by a big-box store is often mapped only as the store, and without it a home one traffic light from a Target can score two miles from shopping.
 - Anchor drive time: minutes to the configured anchor places (`ANCHORS_JSON`), `1 - percentile`.
 
 Reason: errands matter in general, close to groceries, shopping and dining, not to one named district.
@@ -93,6 +93,7 @@ Data-entry conventions for listing details:
 ## Garage and yard points
 
 - Garage score: 0 spaces 0, 1 space 0.5, 2 or more 1.0. Matters where most listings have no garage or one.
+- A flat's garage count comes from the export like any other listing's, and a shared parking garage counts as a garage. Check what the export's number means for flats in your area: where it is an assigned surface space or a shared lot, `FLAT_NO_GARAGE=1` scores every listing typed `flat` in `unit_type.csv` at 0 for garage. It is off by default and in the scenarios.
 - Yard score: `0.6` for a detached house plus `0.4 x min(lot acres, 0.5) / 0.5`; condos and townhomes 0. Applies to both houses. Detached status and acres come from `house_type.csv`.
 
 ## Condo flats (`CONDO_PEN`)
@@ -157,6 +158,8 @@ All are environment variables, set per run.
 | `SCHOOLS`, `SCHOOL_W`                | off, 15      | zoned-school points from `school_scores.csv`               |
 | `RAMP_DEST`                          | `junction`   | `onramp` (set by `run_scenarios.py`) uses on-ramp starts   |
 | `CONDO_PEN`                          | 0            | points off flats in `unit_type.csv` (10 in the scenarios)  |
+| `SHOP_BIGBOX`                        | 0            | big-box stores count as shopping (1 in the scenarios)      |
+| `FLAT_NO_GARAGE`                     | 0            | flats in `unit_type.csv` score 0 for garage                |
 | `SCORED`, `RANK_SUFFIX`              | scored file  | input file and output suffix                               |
 
 The comments at the top of `src/rerank_preferences.py` are the authority if this table and the code ever differ.
