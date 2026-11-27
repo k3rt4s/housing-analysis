@@ -18,9 +18,9 @@ Use this when the user wants listings ranked for buying to live in (House A) or 
 Follow the README's run order. Redirect long output to a file and read the file. Stop at the first failure and read its message; do not retry blind.
 
 1. `score_listings.py --phase baseline`, then `--phase full`.
-2. `geocode_listings.py`, `fetch_pois.py`.
+2. `geocode_listings.py`, `fetch_pois.py`, `fetch_onramps.py` (on-ramp starts for `RAMP_DEST=onramp`, the `run_scenarios.py` default). Read its dropped-starts line.
 3. Optional: `parcel_lookup.py`, `fetch_sold_comps.py` (slow), `build_comp_values.py`.
-4. Optional, schools: ask whether children will attend the schools a home is zoned for. Either way, get the state's school ratings file from the user (they download it; it is never shipped) into `data/raw/school_ratings.xlsx` or `.csv`, check the `SCHOOL_*` settings in `src/config.py` for their area, then run `fetch_schools.py`. Read its notes for zones or schools it could not match.
+4. Optional, schools: ask whether children will attend the schools a home is zoned for. Either way, get the state's school ratings file from the user (they download it; it is never shipped) into `data/raw/school_ratings.xlsx` or `.csv`, check the `SCHOOL_*` settings in `src/config.py` for their area, then run `fetch_schools.py`. Read its notes for zones or schools it could not match. For a listing outside the zone layers, put the schools the listing names (or its same-street neighbors' schools, said so in the report) in `data/school_zone_overrides.csv` and rerun.
 5. `rerank_preferences.py` with the user's switches (`SCHOOLS=1` counts school points).
 6. For one subject listing: `data/subject.json` (from `examples/subject.example.json`), then `add_listing.py`, then `run_scenarios.py`. `SKIP_RUNS=1` rebuilds the report from existing outputs.
 

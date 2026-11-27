@@ -89,6 +89,12 @@ COND_SCORE = {"remodeled": 1.0, "updated": 0.7, "original": 0.4, "needs_work": 0
 # ranks every case both ways.
 SCHOOLS = os.environ.get("SCHOOLS", "0") == "1"
 SCHOOL_W = float(os.environ.get("SCHOOL_W", "15")) if SCHOOLS else 0.0
+# RAMP_DEST=onramp: highway minutes go to the surface-street start of the 4 nearest on-ramps (raw/i65_onramps.json,
+# from fetch_onramps.py) instead of the motorway_junction nodes, which sit on the mainline. A router can reach a
+# junction node only by driving the highway, so a listing beside an on-ramp could get a loop of several miles.
+# Cached under "<mls>|<slot>|onramp"; road miles are stored as "dist:" keys for checking a time by hand (the ranking
+# does not read them); anchor times still come from the junction-mode entries. Default "junction" keeps the older times; run_scenarios.py defaults to onramp.
+RAMP_DEST = os.environ.get("RAMP_DEST", "junction")
 B_MIN_YEAR = 1980  # old downtown condos dropped from House B (reserved; the filter is not applied in this script)
 ANCHOR_QUERIES = config.ANCHORS
 MI = 1609.344
@@ -210,6 +216,15 @@ def main():
     unplaced = [r["mls"] + " " + r["address"] for r in rows if r["lat"] is None]
 
     ramps = pts(RAW / "i65_ramps.json")
+    onramp_file = RAW / "i65_onramps.json"
+    onramps = pts(onramp_file) if RAMP_DEST == "onramp" and onramp_file.exists() else []
+    if RAMP_DEST not in ("junction", "onramp"):
+        sys.exit(f"STOP: RAMP_DEST={RAMP_DEST!r}; use junction or onramp.")
+    if RAMP_DEST == "onramp" and not onramp_file.exists():
+        sys.exit(f"STOP: RAMP_DEST=onramp needs {onramp_file}; run fetch_onramps.py first.")
+    if RAMP_DEST == "onramp" and not onramps:
+        sys.exit(f"STOP: {onramp_file} has no on-ramp starts; read fetch_onramps.py's dropped list "
+                 "(BBOX, HIGHWAY_REF, ONRAMP_MAX_EXIT_M).")
     rest = pts(RAW / "restaurants.json")
     groc = pts(RAW / "groceries.json")
     shops = [p for p in pts(RAW / "shopping_centers.json") if p["tags"].get("name") not in NOT_SHOPPING]
@@ -236,13 +251,18 @@ def main():
         near = sorted(ramps, key=lambda p: hav(o, (p["lat"], p["lon"])))[:4]
         dests = [(f"ramp:{p['tags'].get('ref', '?')}:{p['lat']:.5f}", p["lat"], p["lon"]) for p in near]
         dests += [(f"anchor:{n}", a["lat"], a["lon"]) for n, a in anchors.items()]
-        for slot, dep in DEPARTURES.items():
-            ck = f"{r['mls']}|{slot}"
+        jobs = [("", dests)]
+        if RAMP_DEST == "onramp":
+            near_on = sorted(onramps, key=lambda p: hav(o, (p["lat"], p["lon"])))[:4]
+            jobs.append(("|onramp", [(f"ramp:{p['tags'].get('ref', '?')}:{p['lat']:.5f},{p['lon']:.5f}",
+                                      p["lat"], p["lon"]) for p in near_on]))
+        for (sfx, dl), (slot, dep) in ((j, s) for j in jobs for s in DEPARTURES.items()):
+            ck = f"{r['mls']}|{slot}{sfx}"
             if ck in routes:
                 continue
             body = {
                 "origins": [{"waypoint": {"location": {"latLng": {"latitude": o[0], "longitude": o[1]}}}}],
-                "destinations": [{"waypoint": {"location": {"latLng": {"latitude": d[1], "longitude": d[2]}}}} for d in dests],
+                "destinations": [{"waypoint": {"location": {"latLng": {"latitude": d[1], "longitude": d[2]}}}} for d in dl],
                 "travelMode": "DRIVE", "routingPreference": "TRAFFIC_AWARE", "departureTime": dep,
             }
             res = post("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix", body, key,
@@ -250,7 +270,9 @@ def main():
             out = {}
             for el in res:
                 if el.get("condition") == "ROUTE_EXISTS" and "duration" in el:
-                    out[dests[el["destinationIndex"]][0]] = round(float(el["duration"].rstrip("s")) / 60, 1)
+                    out[dl[el["destinationIndex"]][0]] = round(float(el["duration"].rstrip("s")) / 60, 1)
+                    if sfx:
+                        out["dist:" + dl[el["destinationIndex"]][0]] = round(el.get("distanceMeters", 0) / MI, 2)
             routes[ck] = out
             CACHE.write_text(json.dumps(cache, indent=1), encoding="utf-8")
             time.sleep(0.1)
@@ -260,8 +282,12 @@ def main():
     for r in active:
         o = (r["lat"], r["lon"])
         am, pm = routes.get(f"{r['mls']}|am", {}), routes.get(f"{r['mls']}|pm", {})
-        ramp_am = min((v for k, v in am.items() if k.startswith("ramp")), default=None)
-        ramp_pm = min((v for k, v in pm.items() if k.startswith("ramp")), default=None)
+        if RAMP_DEST == "onramp":
+            ram, rpm = routes.get(f"{r['mls']}|am|onramp", {}), routes.get(f"{r['mls']}|pm|onramp", {})
+        else:
+            ram, rpm = am, pm
+        ramp_am = min((v for k, v in ram.items() if k.startswith("ramp")), default=None)
+        ramp_pm = min((v for k, v in rpm.items() if k.startswith("ramp")), default=None)
         r["i65_am_min"], r["i65_pm_min"] = ramp_am, ramp_pm
         r["i65_peak_min"] = None if ramp_am is None or ramp_pm is None else round((ramp_am + ramp_pm) / 2, 1)
         for n in anchors:
