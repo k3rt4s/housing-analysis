@@ -55,6 +55,14 @@ YARD_W = {"A": float(os.environ.get("YARD_W", "0")), "B": float(os.environ.get("
 # + 0.3 shopping-center closeness, all by distance from the house; the anchor drive times drop out.
 ERRANDS = os.environ.get("ERRANDS", "0") == "1"
 NOT_SHOPPING = config.NOT_SHOPPING
+# SHOP_BIGBOX=1: big-box stores (config.BIGBOX_NAMES, default Target, Walmart Supercenter, Costco, read from
+# raw/groceries.json) count as shopping destinations beside the OSM shopping centers. Reason: a strip center anchored
+# by a Target is often mapped only as the store, so a home one traffic light from it scored miles from shopping.
+SHOP_BIGBOX = os.environ.get("SHOP_BIGBOX", "0") == "1"
+# FLAT_NO_GARAGE=1: a listing typed flat in unit_type.csv scores 0 for garage, whatever GarageSpaces says. Use it
+# where the export's garage count for flats means a shared or assigned space you do not want to credit; leave it off
+# where the flats have shared parking garages that buyers count as a garage.
+FLAT_NO_GARAGE = os.environ.get("FLAT_NO_GARAGE", "0") == "1"
 # A_MONEY=tenyr: House A money is 10-year cost per sq ft, lower is better:
 # (price + YEARS*12 * (HOA + upkeep)) / sq ft. Upkeep is UPKEEP_DETACHED a month for detached houses only
 # (lawn, roof reserve, exterior), because a single-family HOA does not maintain the house and a condo or
@@ -234,6 +242,8 @@ def main():
     rest = pts(RAW / "restaurants.json")
     groc = pts(RAW / "groceries.json")
     shops = [p for p in pts(RAW / "shopping_centers.json") if p["tags"].get("name") not in NOT_SHOPPING]
+    if SHOP_BIGBOX:
+        shops += [p for p in groc if p["tags"].get("name", "").startswith(config.BIGBOX_NAMES)]
     segs, seg_src = i65_geometry()
     print(f"Ramps {len(ramps)}, restaurants {len(rest)}, groceries {len(groc)}, highway line from {seg_src}")
 
@@ -402,6 +412,8 @@ def main():
                     0.3 * ((1 - ctr) if ctr is not None else 0)
             c["s_looks"] = c["looks"]
             c["s_garage"] = min(num(c.get("garage")) or 0, 2) / 2
+            if FLAT_NO_GARAGE and UNIT_TYPE.get(c["mls"], "") == "flat":
+                c["s_garage"] = 0.0
             ht = HOUSE_TYPE.get(c["mls"])
             c["detached"] = 1 if ht else 0
             c["lot_acres"] = float(ht["lot_acres"]) if ht else ""

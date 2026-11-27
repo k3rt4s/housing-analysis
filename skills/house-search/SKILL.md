@@ -33,6 +33,8 @@ Follow the README's run order. Redirect long output to a file and read the file.
 - Say what public sold-comp data cannot show: there is no sold square footage, so a comp value is a proxy. A closed-sales export would be better.
 - Check `house_type.csv` by hand before trusting yard points; a wrong parcel match changes them.
 - Condo flats lose `CONDO_PEN` points (10 in the scenarios) only when typed `flat` in `data/unit_type.csv`. Take the type from the MLS property subtype; parcel layers and the comp rules' condo type cannot tell a flat from a condo-regime townhouse, and guessing from bath counts or community names is wrong often enough to skip. Say how many listings are untyped, since an untyped flat escapes the penalty.
+- Big-box stores (Target, Walmart Supercenter, Costco, set in `BIGBOX_NAMES`) count as shopping with `SHOP_BIGBOX=1`, on in the scenarios. When a home scores far from shopping and the user knows a store is close, check whether the store is in `raw/groceries.json` before changing anything.
+- Garage points use the export's `GarageSpaces` for every listing, flats included, and a shared parking garage counts. Ask the user what the number means for the flats in question; if it is a surface space or a shared lot, rerun with `FLAT_NO_GARAGE=1`.
 
 ## Writing to third parties
 

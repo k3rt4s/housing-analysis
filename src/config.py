@@ -84,6 +84,9 @@ ANCHORS = json.loads(os.environ.get("ANCHORS_JSON", "")) if os.environ.get("ANCH
 NOT_SHOPPING = tuple(x for x in os.environ.get("NOT_SHOPPING", "").split(";") if x)
 # OSM name regex used to find shopping centers by name, in addition to shop=mall and named retail land use.
 SHOPPING_NAME_REGEX = os.environ.get("SHOPPING_NAME_REGEX", "CoolSprings Galleria|Cool Springs Galleria")
+# Big-box store name prefixes that count as shopping destinations with SHOP_BIGBOX=1, semicolon separated. They are
+# read from raw/groceries.json, which fetch_pois.py fills with Target, Walmart and Costco stores beside the grocers.
+BIGBOX_NAMES = tuple(x for x in os.environ.get("BIGBOX_NAMES", "Target;Walmart Supercenter;Costco").split(";") if x)
 # City of Franklin, TN public parcel layer (ArcGIS REST query endpoint). Empty string turns parcel lookups off.
 PARCEL_URL = os.environ.get(
     "PARCEL_URL", "https://publicmaps.franklintn.gov/arcgis/rest/services/Maps/Planning/MapServer/24/query")
