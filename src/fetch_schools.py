@@ -48,6 +48,11 @@ LEVEL_WORDS = {"elementary": ("elementary", "primary"), "middle": ("middle", "in
 LETTER = {"A": 1.0, "B": 0.75, "C": 0.5, "D": 0.25, "F": 0.0}
 CACHE = RAW / "school_zones_cache.json"
 UA = {"User-Agent": "housing-analysis/1.0"}
+# Listings outside the zone layers (another county or city) can take their zoned schools from the listing itself:
+# school_zone_overrides.csv in the data folder, columns mls, district, elementary, middle, high, with the ratings
+# file's school names. Such a listing is rated only against its own district's rows (district text matched inside
+# the ratings file's district name), and the other listings never see that district.
+OVERRIDES = DATA / "school_zone_overrides.csv"
 
 
 def zone_name(url, lat, lon, cache, level):
@@ -177,8 +182,9 @@ def norm(name):
     return " ".join(s.split())
 
 
-def build_ratings():
-    """Return (list of rated schools in the configured districts, message), or (None, message) with no ratings file."""
+def build_ratings(districts=None):
+    """Return (list of rated schools in the given districts, default the configured ones, message), or (None, message) with no ratings file."""
+    districts = DISTRICTS if districts is None else districts
     rows, path = ratings_rows()
     if rows is None:
         return None, "no ratings file"
@@ -187,7 +193,7 @@ def build_ratings():
     bands = band_cols(rows[hi])
     if cols["school"] is None or (cols["grade"] is None and cols["score"] is None):
         sys.exit(f"STOP: could not find school name and grade/score columns in {path}; header: {rows[hi]}. Set SCHOOL_COLS.")
-    if DISTRICTS and cols["district"] is None:
+    if districts and cols["district"] is None:
         sys.exit(f"STOP: SCHOOL_DISTRICTS is set but no district column was found in {path}; header: {rows[hi]}. "
                  "Set SCHOOL_COLS district, or SCHOOL_DISTRICTS to empty to use every row.")
     out = []
@@ -195,7 +201,7 @@ def build_ratings():
         if len(r) <= cols["school"] or not r[cols["school"]].strip():
             continue
         dist = r[cols["district"]].strip() if cols["district"] is not None and len(r) > cols["district"] else ""
-        if DISTRICTS and cols["district"] is not None and not any(d in dist.lower() for d in DISTRICTS):
+        if districts and cols["district"] is not None and not any(d in dist.lower() for d in districts):
             continue
         score = None
         if cols["score"] is not None and len(r) > cols["score"]:
@@ -254,7 +260,15 @@ def main():
     RAW.mkdir(parents=True, exist_ok=True)
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     zones, placed = {}, {}
+    over = {}
+    if OVERRIDES.exists():
+        with open(OVERRIDES, encoding="utf-8-sig", newline="") as fh:
+            over = {r["mls"]: r for r in csv.DictReader(fh)}
     for c in coords:
+        if c["mls"] in over:
+            zones[c["mls"]] = {lvl: (over[c["mls"]].get(lvl) or "").strip() for lvl in ZONES}
+            placed[c["mls"]] = "zones from listing"
+            continue
         try:
             lat, lon = float(c["lat"]), float(c["lon"])
         except (TypeError, ValueError):
@@ -267,7 +281,15 @@ def main():
             placed[c["mls"]] = "community centroid"
         zones[c["mls"]] = {lvl: zone_name(url, lat, lon, cache, lvl) for lvl, url in ZONES.items()}
     CACHE.write_text(json.dumps(cache, indent=1), encoding="utf-8")
-    ratings, rmsg = build_ratings()
+    extra = sorted({o["district"].strip().lower() for o in over.values() if (o.get("district") or "").strip()})
+    ratings, rmsg = build_ratings(DISTRICTS + extra if DISTRICTS else [])
+
+    def pool_for(mls):
+        """Rated schools a listing may match: its override district's rows, else the configured districts' rows."""
+        o = over.get(mls)
+        ds = [o["district"].strip().lower()] if o and (o.get("district") or "").strip() else DISTRICTS
+        return [r for r in ratings if any(d in r["district"].lower() for d in ds)] if ds else ratings
+
     print("zones looked up for", len(zones), "listings;", rmsg)
     fields = ["mls"] + list(ZONES) + [f"{lvl}_score" for lvl in ZONES] + ["school_score", "school_note"]
     out = config.data_file("school_scores.csv")
@@ -281,7 +303,7 @@ def main():
                 if ratings is None:
                     row[f"{lvl}_score"] = ""
                     continue
-                s, note = score_zone(z[lvl], lvl, ratings)
+                s, note = score_zone(z[lvl], lvl, pool_for(mls))
                 row[f"{lvl}_score"] = round(s, 3) if s is not None else ""
                 if s is not None:
                     got.append(s)

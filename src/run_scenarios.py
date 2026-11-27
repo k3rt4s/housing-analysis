@@ -43,7 +43,10 @@ P_NO = os.environ.get("PRICE_NO_EXTRAS") or str(_subject.get("price_no_extras") 
 NOISE_OV = _subject.get("noise_override")
 TOP = int(os.environ.get("TOP", "10"))
 BASE_ENV = {"HOUSE_NOISE_B": "0", "GARAGE_W": "8", "YARD_W": "10",
-            "YARD_W_B": "10", "ERRANDS": "1", "A_MONEY": "tenyr", "COMP_HOUSES": "AB", "HOA_IN": "1"}
+            "YARD_W_B": "10", "ERRANDS": "1", "A_MONEY": "tenyr", "COMP_HOUSES": "AB", "HOA_IN": "1",
+            # Highway minutes to on-ramp starts (fetch_onramps.py), not mainline junction nodes; RAMP_DEST=junction
+            # reproduces older runs.
+            "RAMP_DEST": os.environ.get("RAMP_DEST", "onramp")}
 if NOISE_OV not in (None, ""):
     BASE_ENV["NOISE_OVERRIDE"] = f"A:{SUBJECT}={NOISE_OV}"
 LOGS = config.data_file("scenario_logs")

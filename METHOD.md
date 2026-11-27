@@ -50,7 +50,9 @@ Why these weights: money counts most for a rental because the return is the poin
 
 ## Highway
 
-Drive time is to the nearest highway ramp from the OSM ramp nodes (`HIGHWAY_REF`), the average of the AM and PM minutes for the next Tuesday at 8:00 and 17:00 local, from the Google Routes API with traffic. Score `= max(0, (1 - percentile of average minutes) - noise x scale)`.
+Drive time is to the nearest highway on-ramp, the average of the AM and PM minutes for the next Tuesday at 8:00 and 17:00 local, from the Google Routes API with traffic. Score `= max(0, (1 - percentile of average minutes) - noise x scale)`.
+
+Where the ramp is (`RAMP_DEST`): with `onramp` (the `run_scenarios.py` default) the destination is the point where an on-ramp leaves a surface street, from `fetch_onramps.py`, and the fastest of the 4 nearest is kept. With `junction` (the `rerank_preferences.py` default, kept so older runs reproduce) it is the OSM `motorway_junction` node (`HIGHWAY_REF`). Reason: a junction node sits on the highway mainline where an exit splits off, so a router reaches it only by driving the highway, and a home next to an on-ramp could be sent miles to the next interchange and back. The on-ramp start is what "minutes to the highway" means to a driver. `fetch_onramps.py` drops any start more than `ONRAMP_MAX_EXIT_M` (default 1200 m) from every junction and lists it, since it belongs to an interchange the junction set does not know. Traffic times depend on the departure date, so compare runs made with the same `RAMP_DEST` close together in time.
 
 Noise penalty: 0.5 within 0.25 miles of the highway line, tapering linearly to 0 at 0.5 miles. Reason: noise and air quality hurt value close to the road even when the access is excellent.
 
@@ -81,6 +83,12 @@ With `COND=1`, looks is half the build-year score and half a condition score (`C
 | needs_work | 0.1   | visible repairs                                         |
 
 Rate from public remarks or listing photos only. A `build_year` in that file replaces the listing's year. Keep `COND` off until every listing near the top is rated, because rating only some of them skews the ranking.
+
+Data-entry conventions for listing details:
+
+- Only a full remodel (kitchen and baths redone) changes the year used for looks (`build_year` or `looks_year`). Partial upgrades change the condition rating, never the year.
+- Garage spaces count only an actual garage. Assigned or open parking spaces count as 0.
+- A pet policy is not scored. A renovation still in progress, or its finish date, costs no points; rate the finished condition the listing describes.
 
 ## Garage and yard points
 
@@ -139,6 +147,7 @@ All are environment variables, set per run.
 | `COMPS`, `COMP_BLEND`, `COMP_HOUSES` | off, 0.5, AB | comps blend and which houses it applies to                 |
 | `COND`, `COND_BLEND`                 | off, 0.5     | condition blend into looks                                 |
 | `SCHOOLS`, `SCHOOL_W`                | off, 15      | zoned-school points from `school_scores.csv`               |
+| `RAMP_DEST`                          | `junction`   | `onramp` routes highway minutes to on-ramp starts          |
 | `SCORED`, `RANK_SUFFIX`              | scored file  | input file and output suffix                               |
 
 The comments at the top of `src/rerank_preferences.py` are the authority if this table and the code ever differ.
