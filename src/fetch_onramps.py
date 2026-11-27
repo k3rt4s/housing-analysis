@@ -8,8 +8,8 @@
 # Method: one Overpass query returns the highway's motorway ways in config.BBOX, every motorway_link within 1.5 km
 # of them, and every way that shares a node with those links. A link node counts as an on-ramp start when a surface
 # road (not motorway, not link, not a path) passes through it and the link network, followed in its travel
-# direction (oneway=-1 reversed, oneway=no both ways), reaches a highway node. Starts within 40 m of each other
-# merge. A start outside the box, or more than MAX_EXIT_M from every junction in i65_ramps.json, is dropped and
+# direction (oneway=-1 reversed, oneway=no both ways), reaches a highway node. A start within 40 m of one already
+# kept (taken in node-id order) is skipped as the same ramp head. A start outside the box, or more than MAX_EXIT_M from every junction in i65_ramps.json, is dropped and
 # listed, because it belongs to an interchange the junction set does not know. Each kept start is labelled with the
 # nearest exit's ref. Stdlib only; the raw response is kept as raw/i65_onramps_overpass.json (delete it to refetch).
 #
@@ -125,8 +125,11 @@ def main():
             continue
         j = min(junctions, key=lambda j: hav(c, (j[0], j[1])))
         dj = round(hav(c, (j[0], j[1])))
-        if not (south <= c[0] <= north and west <= c[1] <= east) or dj > MAX_EXIT_M:
-            dropped.append(f"{c[0]:.5f},{c[1]:.5f} ({dj} m from exit {j[2]})")
+        if not (south <= c[0] <= north and west <= c[1] <= east):
+            dropped.append(f"{c[0]:.5f},{c[1]:.5f} (outside BBOX)")
+            continue
+        if dj > MAX_EXIT_M:
+            dropped.append(f"{c[0]:.5f},{c[1]:.5f} ({dj} m from exit {j[2]}, over ONRAMP_MAX_EXIT_M)")
             continue
         kept.append({"type": "node", "id": n, "lat": c[0], "lon": c[1],
                      "tags": {"ref": j[2], "kind": "onramp_start", "exit_dist_m": dj}})

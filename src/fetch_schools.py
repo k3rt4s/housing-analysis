@@ -51,7 +51,8 @@ UA = {"User-Agent": "housing-analysis/1.0"}
 # Listings outside the zone layers (another county or city) can take their zoned schools from the listing itself:
 # school_zone_overrides.csv in the data folder, columns mls, district, elementary, middle, high, with the ratings
 # file's school names. Such a listing is rated only against its own district's rows (district text matched inside
-# the ratings file's district name), and the other listings never see that district.
+# the ratings file's district name). With SCHOOL_DISTRICTS set, the other listings never see that district; with it
+# empty, every listing already matches against the whole state file.
 OVERRIDES = DATA / "school_zone_overrides.csv"
 
 
@@ -263,7 +264,10 @@ def main():
     over = {}
     if OVERRIDES.exists():
         with open(OVERRIDES, encoding="utf-8-sig", newline="") as fh:
-            over = {r["mls"]: r for r in csv.DictReader(fh)}
+            rd = csv.DictReader(fh)
+            if "mls" not in (rd.fieldnames or []):
+                sys.exit(f"STOP: {OVERRIDES} needs a header row mls,district,elementary,middle,high; got {rd.fieldnames}.")
+            over = {r["mls"].strip(): r for r in rd if (r.get("mls") or "").strip()}
     for c in coords:
         if c["mls"] in over:
             zones[c["mls"]] = {lvl: (over[c["mls"]].get(lvl) or "").strip() for lvl in ZONES}
@@ -283,6 +287,9 @@ def main():
     CACHE.write_text(json.dumps(cache, indent=1), encoding="utf-8")
     extra = sorted({o["district"].strip().lower() for o in over.values() if (o.get("district") or "").strip()})
     ratings, rmsg = build_ratings(DISTRICTS + extra if DISTRICTS else [])
+    if extra and ratings and not any(r["district"] for r in ratings):
+        sys.exit(f"STOP: {OVERRIDES} names districts but the ratings file has no district column to match them in. "
+                 "Set SCHOOL_COLS district.")
 
     def pool_for(mls):
         """Rated schools a listing may match: its override district's rows, else the configured districts' rows."""

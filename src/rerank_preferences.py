@@ -92,8 +92,8 @@ SCHOOL_W = float(os.environ.get("SCHOOL_W", "15")) if SCHOOLS else 0.0
 # RAMP_DEST=onramp: highway minutes go to the surface-street start of the 4 nearest on-ramps (raw/i65_onramps.json,
 # from fetch_onramps.py) instead of the motorway_junction nodes, which sit on the mainline. A router can reach a
 # junction node only by driving the highway, so a listing beside an on-ramp could get a loop of several miles.
-# Cached under "<mls>|<slot>|onramp" with road miles as "dist:" keys; anchor times still come from the junction-mode
-# entries. Default "junction" keeps the older times; run_scenarios.py defaults to onramp.
+# Cached under "<mls>|<slot>|onramp"; road miles are stored as "dist:" keys for checking a time by hand (the ranking
+# does not read them); anchor times still come from the junction-mode entries. Default "junction" keeps the older times; run_scenarios.py defaults to onramp.
 RAMP_DEST = os.environ.get("RAMP_DEST", "junction")
 B_MIN_YEAR = 1980  # old downtown condos dropped from House B (reserved; the filter is not applied in this script)
 ANCHOR_QUERIES = config.ANCHORS
@@ -218,8 +218,13 @@ def main():
     ramps = pts(RAW / "i65_ramps.json")
     onramp_file = RAW / "i65_onramps.json"
     onramps = pts(onramp_file) if RAMP_DEST == "onramp" and onramp_file.exists() else []
-    if RAMP_DEST == "onramp" and not onramps:
+    if RAMP_DEST not in ("junction", "onramp"):
+        sys.exit(f"STOP: RAMP_DEST={RAMP_DEST!r}; use junction or onramp.")
+    if RAMP_DEST == "onramp" and not onramp_file.exists():
         sys.exit(f"STOP: RAMP_DEST=onramp needs {onramp_file}; run fetch_onramps.py first.")
+    if RAMP_DEST == "onramp" and not onramps:
+        sys.exit(f"STOP: {onramp_file} has no on-ramp starts; read fetch_onramps.py's dropped list "
+                 "(BBOX, HIGHWAY_REF, ONRAMP_MAX_EXIT_M).")
     rest = pts(RAW / "restaurants.json")
     groc = pts(RAW / "groceries.json")
     shops = [p for p in pts(RAW / "shopping_centers.json") if p["tags"].get("name") not in NOT_SHOPPING]

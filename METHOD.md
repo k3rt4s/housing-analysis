@@ -147,7 +147,7 @@ All are environment variables, set per run.
 | `COMPS`, `COMP_BLEND`, `COMP_HOUSES` | off, 0.5, AB | comps blend and which houses it applies to                 |
 | `COND`, `COND_BLEND`                 | off, 0.5     | condition blend into looks                                 |
 | `SCHOOLS`, `SCHOOL_W`                | off, 15      | zoned-school points from `school_scores.csv`               |
-| `RAMP_DEST`                          | `junction`   | `onramp` routes highway minutes to on-ramp starts          |
+| `RAMP_DEST`                          | `junction`   | `onramp` (set by `run_scenarios.py`) uses on-ramp starts   |
 | `SCORED`, `RANK_SUFFIX`              | scored file  | input file and output suffix                               |
 
 The comments at the top of `src/rerank_preferences.py` are the authority if this table and the code ever differ.
