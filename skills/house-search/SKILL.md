@@ -32,6 +32,12 @@ Follow the README's run order. Redirect long output to a file and read the file.
 - Say plainly what is an estimate: rent, upkeep, insurance and tax inputs, and anything marked estimate in `research_inputs.json`.
 - Say what public sold-comp data cannot show: there is no sold square footage, so a comp value is a proxy. A closed-sales export would be better.
 - Check `house_type.csv` by hand before trusting yard points; a wrong parcel match changes them.
+- Condo flats lose `CONDO_PEN` points (10 in the scenarios) only when typed `flat` in `data/unit_type.csv`. Take the type from the MLS property subtype; parcel layers and the comp rules' condo type cannot tell a flat from a condo-regime townhouse, and guessing from bath counts or community names is wrong often enough to skip. Say how many listings are untyped, since an untyped flat escapes the penalty.
+
+## Writing to third parties
+
+- Never send an email or message to the user's agent or anyone else without the user's explicit approval of that specific send, given in the current conversation. Draft it, show it, and wait for a yes; an earlier approval does not cover a new message.
+- Do not wait on a third party for data. Run with what exists, name what is missing, and say where it could come from.
 
 ## Changing the model
 
