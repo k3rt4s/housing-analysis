@@ -47,6 +47,9 @@ BASE_ENV = {"HOUSE_NOISE_B": "0", "GARAGE_W": "8", "YARD_W": "10",
             # Highway minutes to on-ramp starts (fetch_onramps.py), not mainline junction nodes; RAMP_DEST=junction
             # reproduces older runs.
             "RAMP_DEST": os.environ.get("RAMP_DEST", "onramp")}
+# Flats in unit_type.csv lose 10 points in both houses (rerank_preferences.py, CONDO_PEN); without the file the
+# penalty is off, and CONDO_PEN=0 reproduces older runs.
+BASE_ENV["CONDO_PEN"] = os.environ.get("CONDO_PEN", "10" if (config.DATA_DIR / "unit_type.csv").exists() else "0")
 if NOISE_OV not in (None, ""):
     BASE_ENV["NOISE_OVERRIDE"] = f"A:{SUBJECT}={NOISE_OV}"
 LOGS = config.data_file("scenario_logs")

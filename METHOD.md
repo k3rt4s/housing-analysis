@@ -95,6 +95,14 @@ Data-entry conventions for listing details:
 - Garage score: 0 spaces 0, 1 space 0.5, 2 or more 1.0. Matters where most listings have no garage or one.
 - Yard score: `0.6` for a detached house plus `0.4 x min(lot acres, 0.5) / 0.5`; condos and townhomes 0. Applies to both houses. Detached status and acres come from `house_type.csv`.
 
+## Condo flats (`CONDO_PEN`)
+
+A listing whose `unit_type` in `unit_type.csv` is `flat` loses `CONDO_PEN` points from its total in both houses (10 in the scenarios, 0 by default). A flat is a one-level garden or flat condo in a shared building: shared halls, stairs or entries, or a unit above or below. A townhouse with its own front door is not a flat, even when it is legally a condo regime.
+
+Reason: a flat is harder to resell than a house or a townhouse, and it lives like an apartment, with shared central spaces and less privacy.
+
+Where the type comes from: the MLS property subtype (for example Garden Condo or Flat Condo against Townhouse). Parcel layers record the legal form, so a condo-regime townhouse and a flat both read as a residential condo there, and the comp rules' condo type is not a substitute. A listing missing from `unit_type.csv` is not penalized, so type every listing you can before reading the ranks; the run stops if `CONDO_PEN` is set and the file is missing or empty.
+
 ## Schools (`SCHOOLS=1`)
 
 School score: the percentile, among the house's candidate listings, of the mean rating of the zoned elementary, middle and high school, from `school_scores.csv` (`fetch_schools.py`). Higher is better. It is worth `SCHOOL_W` points (default 15) in both houses, and the four base weights shrink to make room. A listing with no rated school scores 0.5, the middle, so a missing rating neither helps nor hurts it.
@@ -148,6 +156,7 @@ All are environment variables, set per run.
 | `COND`, `COND_BLEND`                 | off, 0.5     | condition blend into looks                                 |
 | `SCHOOLS`, `SCHOOL_W`                | off, 15      | zoned-school points from `school_scores.csv`               |
 | `RAMP_DEST`                          | `junction`   | `onramp` (set by `run_scenarios.py`) uses on-ramp starts   |
+| `CONDO_PEN`                          | 0            | points off flats in `unit_type.csv` (10 in the scenarios)  |
 | `SCORED`, `RANK_SUFFIX`              | scored file  | input file and output suffix                               |
 
 The comments at the top of `src/rerank_preferences.py` are the authority if this table and the code ever differ.

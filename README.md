@@ -134,6 +134,7 @@ Plus, in `data/`:
 - `price_updates.json` (optional): `{"<mls>": new_price}` for price cuts after the export; a cut adds 2 to the deal score.
 - `subject.json` (optional): the one listing you want to track through the scenarios, see `examples/subject.example.json`. Fields: `mls`, `address`, `city`, `state`, `zip`, `community`, `price` (as listed), `price_no_extras` (price without any furnishings or extras that convey), `hoa`, `year`, `looks_year`, `beds`, `baths`, `garage`, `sqft`, `rent`, `tax`, `insurance`, `list_date`, and optionally `noise_override`. Required: `mls`, `address`, `community`, `zip`, `price`, `sqft`, `rent`, `tax`.
 - `condition.csv` (optional, for `COND=1`): columns `mls,condition,build_year,source,note`.
+- `unit_type.csv` (optional, for the condo-flat penalty): columns `mls,unit_type,source`, where `unit_type` is `flat`, `townhouse` or `detached`, taken from the MLS property subtype. When it exists, `run_scenarios.py` takes 10 points off each flat (`CONDO_PEN`); see METHOD.md.
 - `raw/school_ratings.xlsx` or `.csv` (optional, for `SCHOOLS=1`): the state's school ratings file, downloaded by you; see "Schools" below.
 
 A Google Maps Platform key with the Places API (New) and Routes API enabled, in the environment variable `GOOGLE_MAPS_API_KEY`. Copy `.env.example` to `.env` and fill it in, or export it. The key is read from the environment only and is never written to a file or printed. Drive times are the only paid part: one Routes request per listing per time slot, cached in `data/routes_cache.json`.
