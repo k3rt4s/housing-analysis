@@ -95,6 +95,12 @@ SCHOOL_W = float(os.environ.get("SCHOOL_W", "15")) if SCHOOLS else 0.0
 # Cached under "<mls>|<slot>|onramp"; road miles are stored as "dist:" keys for checking a time by hand (the ranking
 # does not read them); anchor times still come from the junction-mode entries. Default "junction" keeps the older times; run_scenarios.py defaults to onramp.
 RAMP_DEST = os.environ.get("RAMP_DEST", "junction")
+# CONDO_PEN: points taken off the total, both houses, for a listing whose unit_type in unit_type.csv is "flat" (a
+# one-level garden or flat condo in a shared building: shared halls, stairs or entries, or a unit above or below). A
+# townhouse with its own front door is not penalized even when it is legally a condo regime, and a listing missing
+# from unit_type.csv is not penalized. Reason: a flat is harder to resell and lives like an apartment, with shared
+# central spaces and less privacy. Default 0 keeps the older ranking; run_scenarios.py uses 10 when the file exists.
+CONDO_PEN = float(os.environ.get("CONDO_PEN", "0"))
 B_MIN_YEAR = 1980  # old downtown condos dropped from House B (reserved; the filter is not applied in this script)
 ANCHOR_QUERIES = config.ANCHORS
 MI = 1609.344
@@ -313,6 +319,11 @@ def main():
 
     ht_path = GEO / "house_type.csv"
     HOUSE_TYPE = {r["mls"]: r for r in read_csv(ht_path)} if ht_path.exists() else {}
+    ut_path = GEO / "unit_type.csv"
+    UNIT_TYPE = {r["mls"]: (r.get("unit_type") or "").strip().lower()
+                 for r in read_csv(ut_path)} if ut_path.exists() else {}
+    if CONDO_PEN and not UNIT_TYPE:
+        sys.exit("STOP: CONDO_PEN is set but unit_type.csv is missing or empty in the data folder.")
 
     for r in active:
         price, sqft, hoa = num(r["price"]), num(r["sqft"]), num(r["hoa"]) or 0.0
@@ -400,6 +411,9 @@ def main():
             c["total"] = round(k * (w["money"] * c["s_money"] + w["highway"] * c["s_highway"] +
                                     w["dining"] * c["s_dining"] + w["looks"] * c["s_looks"]) +
                                GARAGE_W * c["s_garage"] + yw * c["s_yard"] + SCHOOL_W * c["s_school"], 1)
+            c["unit_type"] = UNIT_TYPE.get(c["mls"], "")
+            c["condo_pen"] = CONDO_PEN if c["unit_type"] == "flat" else 0.0
+            c["total"] = round(c["total"] - c["condo_pen"], 1)
         return sorted(cands, key=lambda c: -c["total"])
 
     cands_a = [dict(r) for r in active]
@@ -413,7 +427,8 @@ def main():
             "comp_est_value", "comp_ratio", "condition", "est_rent", "noi_annual", "cap_rate_pct", "rental_status",
             "i65_am_min", "i65_pm_min", "i65_peak_min", "i65_dist_mi", "noise_pen"] + anchor_cols + [
             "restaurants_1mi", "grocery_mi", "shopping_mi", "noise_used", "s_money", "s_highway", "s_dining",
-            "s_looks", "garage", "s_garage", "detached", "lot_acres", "s_yard", "schools_zoned", "school_raw", "s_school", "total",
+            "s_looks", "garage", "s_garage", "detached", "lot_acres", "s_yard", "schools_zoned", "school_raw", "s_school", "unit_type",
+            "condo_pen", "total",
             "coord_src"]
     for name, data in (("A", A), ("B", B)):
         out = GEO / f"preference_rank_{name}{os.environ.get('RANK_SUFFIX', '')}.csv"
