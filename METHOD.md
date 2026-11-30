@@ -140,6 +140,19 @@ Limits:
 - Completeness of the sold-price feed is unverified, and non-arm's-length sales are only filtered by minimum price.
 - A closed-sales export from an MLS, with size, year and lot, would replace this and is better wherever it can be had.
 
+## Seller pricing (`price_my_home.py`)
+
+The buyer ranking run in reverse: what to list a home at, per square foot, given the same criteria buyers are scored on. It reads the two ranking files that include the home (`preference_rank_A_subject.csv` and `_B_subject.csv` from `add_listing.py`) and fetches nothing.
+
+- Split each listing's total into a fixed part and a money part. The fixed part is the location and feature points (highway, errands, looks, garage, yard, schools, less the flat deduction) and does not change with price. The money part is House A's 10-year cost per square foot (so `A_MONEY=tenyr` is required) or House B's cap rate, blended with the comp ratio when `COMPS=1`.
+- Check: with every listing at its own price, the recomputed totals must match the ranking file within 0.11 points, or the script stops and names the settings to match. The money inputs are rounded as the ranking rounds them (cost per square foot to cents, cap rate to 0.01, comp ratio to 0.001) so ties fall the same way.
+- Rank sweep: move only this home's price, in $1 per square foot steps from 60% to 140% of the recommendation, recompute every listing's money percentile (this home's price shifts the others slightly), and rank it among the active listings. The report gives the highest price per square foot that still ranks 1st, 3rd, 5th, 10th and in the top quarter with live-in buyers.
+- Market ask: least squares over the other active listings, price per square foot = b0 + b1 x fixed points + b2 x ln(square feet). The size term takes out the premium small units carry per square foot. The fit's r squared and typical miss are printed; with a weak fit, lean on the comps.
+- Sold comps: the home's `comp_est_value` divided by its square footage. Public sales carry no square footage, so this is the comp value spread over this home's size, with the limits in "Sold comps" above.
+- Recommendation: the mean of the market ask and the comp price per square foot, or the market ask alone without comps, shown with the rank it earns in both houses.
+
+Checked 2026-11-30 on a real 90-listing set: the sweep's predicted rank and score at a second price matched a full `add_listing.py` rerun at that price in all four cases (comps off and on, House A and House B).
+
 ## Settings reference
 
 All are environment variables, set per run.
@@ -161,5 +174,6 @@ All are environment variables, set per run.
 | `SHOP_BIGBOX`                        | 0            | big-box stores count as shopping (1 in the scenarios)      |
 | `FLAT_NO_GARAGE`                     | 0            | flats in `unit_type.csv` score 0 for garage                |
 | `SCORED`, `RANK_SUFFIX`              | scored file  | input file and output suffix                               |
+| `SELLER_MLS`, `SELLER_TOP`           | subject file | seller pricing: the home to price; ranks (1,3,5,10)        |
 
 The comments at the top of `src/rerank_preferences.py` are the authority if this table and the code ever differ.
