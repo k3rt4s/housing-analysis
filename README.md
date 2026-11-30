@@ -1,6 +1,6 @@
 # housing-analysis
 
-Ranks home listings from an MLS export two ways, as the best deal to buy and live in and as the best location and return to buy and rent out, using only the Python standard library plus public data and one Google Maps key.
+Ranks home listings from an MLS export two ways, as the best deal to buy and live in and as the best location and return to buy and rent out, and runs the same ranking in reverse to recommend a seller's list price per square foot, using only the Python standard library plus public data and one Google Maps key.
 
 ## Start here: a plain-English guide
 
@@ -24,6 +24,8 @@ Both rankings also score what people pay for in a location:
 - a deduction for a one-level flat in a shared building, if you tell it which listings are flats, because a flat resells harder and lives more like an apartment than a townhouse or a house does;
 - optional points for the public schools the home is zoned for (elementary, middle and high), rated from the state's school ratings.
 
+Selling instead of buying? The same tool works in reverse. Add your home to the list and it tells you what to ask per square foot: what homes buyers score the same as yours are asking, what nearby homes sold for over the last year, and where buyers using these criteria would rank your home at each price, so you can see the highest price that still puts it at the top of their list.
+
 Schools are scored both ways on purpose. If children will attend the schools the home is zoned for, the school points matter; if they will not (they go to private school, or attend in another district), they should not move the ranking. The scenario report ranks every case with schools counted and with schools left out, so you can read whichever applies to you.
 
 Every score is out of 100. The weights behind them come from published research on what buyers and renters pay for, listed in [PREFERENCE_RESEARCH.md](PREFERENCE_RESEARCH.md), and every formula is spelled out in [METHOD.md](METHOD.md).
@@ -32,6 +34,8 @@ Every score is out of 100. The weights behind them come from published research 
 
 - A ranked list for House A and one for House B, every listing with its score and the pieces behind it (drive times, restaurants nearby, distance to groceries and shopping, cap rate, 10-year cost).
 - If there is one home you care most about, a "scenario report": where that home ranks with sold comps counted and not counted, with HOA dues counted and not, at the listed price and at a price without any furniture or extras that come with it, with the zoned schools counted and not, and with one factor switched off at a time. It lists the top 10 in each case and ends with the sold comps and the math behind the score, so you can check it by hand.
+
+- For a seller, a pricing report: a recommended list price per square foot, the rank your home earns at that price and at your planned price, and the highest price that still ranks it 1st, 3rd, 5th or 10th with buyers.
 
 The scores are a way to sort and compare, not an appraisal. Rent, upkeep, tax and insurance are estimates you supply, and the tool labels which numbers are estimates.
 
@@ -78,6 +82,7 @@ The commands below are typed into a terminal window, a text window where you typ
 8. Optional, for flats: make a file `data/unit_type.csv` with the header `mls,unit_type,source` and one line per listing you know, for example `1234567,flat,listing says Garden Condo`. The type is `flat`, `townhouse` or `detached`. Any listing you leave out takes no flat deduction, so type every listing near the top of the list.
 9. Optional, for schools: download your state's school ratings file (in Tennessee, the Department of Education's school letter grades, the school-level spreadsheet), save it as `data/raw/school_ratings.xlsx` (or `.csv`), then run `py src/fetch_schools.py`. It looks up which elementary, middle and high school each home is zoned for and scores them. Nothing about schools comes with the tool; it is fetched for your area when you run this step and stays in your `data` folder.
 10. Optional, for sold comps and one home you care about: follow "Run order" and "Scenario matrix" below. The sold-comps step is slow on purpose (it pauses 15 seconds between requests to be polite to the public records site), so leave it running. The report lands in `data/scenario_report.md`, which any text editor opens. If you ran the schools step, the report shows every case with schools counted and without.
+11. Optional, to price a home you are selling: put your home in `data/subject.json` (copy `examples/subject.example.json`), do step 10's subject steps so it is ranked with the others, then run `py src/price_my_home.py` with the same settings (see "Seller pricing" below). The report lands in `data/seller_price_report.md`.
 
 The location sources that come set up (parcel maps, the public property-transfer feed, the school zone maps, the I-65 reference and the downtown Franklin and CoolSprings Galleria landmarks) are for Williamson County, Tennessee. For another area, someone comfortable editing settings changes them in `src/config.py`; "Using another area" below lists each one.
 
@@ -106,6 +111,8 @@ You point it at your own listings export and it ranks every listing for two diff
 Both houses then add rush-hour drive time to the nearest interstate on-ramp (less a noise penalty near the road), an errands score (restaurants, groceries, shopping centers and big-box stores), and a looks score from build year, with optional garage, detached-house-and-yard and zoned-school points and an optional deduction for condo flats. The weights differ per house. Every factor, formula and the reason for each is in [METHOD.md](METHOD.md).
 
 A scenario runner re-ranks everything with comps on and off, HOA in and out, the subject at two prices, schools in and out (when school ratings are present), and one factor switched off at a time, for one subject listing you care about, and writes a report of where that listing lands, with its comps and score worked out.
+
+A seller pricing step runs the ranking in reverse for one home: it holds the home's location and feature points fixed, moves only its price, and reports where buyers would rank it at each price per square foot, beside what the market asks for homes with the same points and what sold comps say. See "Seller pricing" below.
 
 ## How a score is built
 
@@ -185,6 +192,7 @@ python src/fetch_schools.py                     # optional: zoned schools and ra
 python src/rerank_preferences.py                # ranks both houses -> preference_rank_A.csv, preference_rank_B.csv
 python src/add_listing.py                       # with a subject: re-rank with it included
 python src/run_scenarios.py                     # with a subject: the full scenario report
+python src/price_my_home.py                     # selling: recommended list price per sq ft -> seller_price_report.md
 ```
 
 Skip the subject steps and the comps steps if you do not need them; `rerank_preferences.py` runs on `scored_full.csv` alone. Settings are environment variables set per run. To rank once with the same settings the scenario report uses:
@@ -251,8 +259,27 @@ All under `data/` (git-ignored):
 | `scored_full_subject.csv`                | `add_listing.py`                    | the scored set with the subject added                                           |
 | `scenario_report.md`, `scenario_logs/`   | `run_scenarios.py`                  | the report and each run's log                                                   |
 | `routes_cache.json`                      | `rerank_preferences.py`             | cached drive times                                                              |
+| `seller_price_report.md`                 | `price_my_home.py`                  | recommended list price per sq ft, the rank sweep and how it was worked out      |
 
 These files hold real addresses and prices. Keep them out of version control and out of anything you publish.
+
+## Seller pricing
+
+`price_my_home.py` prices one home for sale against the homes buyers are comparing it with. It needs the home in the rankings first, the same way the scenario report does: `subject.json`, `add_listing.py --coords-only`, `parcel_lookup.py`, optionally the comps steps, then `add_listing.py` with `A_MONEY=tenyr` (the days-on-market score does not move with price). Run it with the settings that ranking used:
+
+```text
+A_MONEY=tenyr ERRANDS=1 GARAGE_W=8 YARD_W=10 YARD_W_B=10 HOA_IN=1 RAMP_DEST=onramp SHOP_BIGBOX=1   python src/add_listing.py
+A_MONEY=tenyr GARAGE_W=8 YARD_W=10 YARD_W_B=10 python src/price_my_home.py
+```
+
+Add `COMPS=1` (and `SCHOOLS=1`) to both when the ranking used them. It first recomputes every listing's score at its own price and stops if that does not reproduce the ranking file, which is how a settings mismatch is caught. Then it:
+
+- sweeps the home's price in $1 per sq ft steps and ranks it against the active listings at each step, with live-in buyers (House A) and investors (House B);
+- fits what the other active listings ask per sq ft against their location-and-feature points and size, and reads off the ask for this home's points;
+- takes the sold-comp value per sq ft when comps were built;
+- recommends the mean of the market ask and the comp price per sq ft, and reports the highest price per sq ft that still ranks 1st, 3rd, 5th, 10th and in the top quarter.
+
+`SELLER_MLS` prices a listing other than the subject file's, `RANK_SUFFIX` reads other ranking files (for example a scenario run's `_s_c1_h1_listed`), and `SELLER_TOP` changes the ranks reported. The report is `data/seller_price_report.md`; the formulas are in METHOD.md, "Seller pricing". It is a pricing aid from the same estimates as the buyer side, not an appraisal.
 
 ## Known limits
 
