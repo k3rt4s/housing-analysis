@@ -44,7 +44,7 @@ The scores are a way to sort and compare, not an appraisal. Rent, upkeep, tax an
 1. A computer running Windows, macOS or Linux.
 2. Python, a free program that runs the tool. Version 3.9 or newer. Nothing else needs installing.
 3. Your list of homes as a spreadsheet saved in CSV format (most MLS systems, including Realtracs, export one). The column names it expects are in "What you supply" below; you can rename columns in Excel to match.
-4. A Google Maps key, for the rush-hour drive times. It is free to create; Google bills only beyond a monthly free allowance, so check Google's current pricing first. The tool asks for each drive time once and remembers it, so a list of 100 homes is about 200 requests the first time (Google bills each home-to-destination pair inside a request, about 1,200 for 100 homes) and none after that.
+4. A Google Maps Platform key, for the rush-hour drive times. This is a paid Google service: it needs a Google Cloud account with billing turned on, and Google charges per request, so check Google's current pricing before your first run. The drive times are the only paid part of the tool. The tool asks for each drive time once and remembers it, so a list of 100 homes is about 200 requests the first time (Google bills each home-to-destination pair inside a request, about 1,200 for 100 homes) and none after that.
 5. Your own numbers for the rental math: loan rate, insurance, expected rent in the neighborhoods you are looking at. The example file has placeholders to replace.
 6. Optional: which listings are one-level flats and which are townhouses. Only the MLS listing says this (the property subtype, such as Garden Condo, Flat Condo or Townhouse), so you or your agent note it in a small file.
 
