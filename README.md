@@ -2,6 +2,8 @@
 
 Ranks home listings from an MLS export two ways, as the best deal to buy and live in and as the best location and return to buy and rent out, and runs the same ranking in reverse to recommend a seller's list price per square foot, using only the Python standard library plus public data and one Google Maps key.
 
+Contents: [plain-English guide](#start-here-a-plain-english-guide), [technical reference](#technical-reference) ([setup](#setup), [run order](#run-order), [settings](#settings-at-a-glance), [scenario matrix](#scenario-matrix), [outputs](#outputs), [seller pricing](#seller-pricing), [known limits](#known-limits), [using another area](#using-another-area), [layout](#layout)).
+
 ## Start here: a plain-English guide
 
 This part is for anyone, no programming background needed. The technical reference further down is for whoever sets it up or changes it.
